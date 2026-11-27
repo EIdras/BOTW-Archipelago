@@ -11,7 +11,11 @@ from tools.build_native_from_source import ROOT, build, generate
 class NativeSourceTests(unittest.TestCase):
     def test_resource_gate_changes_only_owner_extension(self):
         from tools.build_owned_presentation import owner_source
-        old, new = generate(), generate(resource_gate=True)
+        from unittest.mock import patch
+        from tools import build_field_base_native as field_base
+        # Before the last stage, which loads each field's high half.
+        with patch.object(field_base, 'patch_injection', lambda text: text):
+            old, new = generate(), generate(resource_gate=True)
         name = 'runtime/patch_apInject.asm'
         for key in old:
             if key != name:
@@ -142,6 +146,9 @@ print(a.name)
                     composed = (composed.replace(hook[0], 'apProbe:\n')
                                 .replace(hook[1], 'apDone:\n    lwz   r12, 0x0(r30)\n    blr\n')
                                 .replace(hook[2], '0x031FA9B4 = bla apProbe\n'))
+                    # And each field through its own high half, wherever the cave lands.
+                    from tools.build_field_base_native import patch_injection as field_base
+                    composed = field_base(composed)
                     self.assertEqual(code(raw.decode('utf-8')), code(composed))
                 else:
                     self.assertEqual(digest(raw), manifest['native_files'][Path(name).name])

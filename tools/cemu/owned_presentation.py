@@ -100,7 +100,10 @@ def publisher_lock(pid):
         kernel.CloseHandle(handle)
 
 
-def layout(version=1, *, retired_guard=False, resource_gate=True, event_gate=False, messages=False):
+def layout(version=1, *, retired_guard=False, resource_gate=True, event_gate=False, messages=False,
+           field_base=False):
+    """field_base: the pack's last native stage loads each field's high half
+    (tools/build_field_base_native.py), adding instructions to this source too."""
     labels, offset = {}, 0
     source = owner_source(version, retired_guard=retired_guard,
                           resource_gate=resource_gate, event_gate=event_gate)
@@ -110,6 +113,9 @@ def layout(version=1, *, retired_guard=False, resource_gate=True, event_gate=Fal
         from tools.build_message_action import compose_executor_hooks
         from tools.message_submission import compose_submission
         source = compose_submission(compose_executor_hooks(source))
+    if field_base:
+        from tools.build_field_base_native import patch_injection
+        source = patch_injection(source)
     for line in source.splitlines():
         line = line.split(";", 1)[0].strip()
         if not line or "=" in line:
@@ -160,9 +166,12 @@ def inspect(process, base):
     variants = [(v, r, e, False) for v, r, e in
                 ((1,False,False),(1,True,False),(2,False,False),(2,True,False),(1,True,True),(2,True,True))]
     variants.append((2, True, True, True))
-    for version,resource_gate,event_gate,messages in variants:
+    # Packs since 0.4.1 load each field's high half (field_base): their owner
+    # code is longer. Older packs stay recognizable.
+    variants = [(*variant, field_base) for field_base in (True, False) for variant in variants]
+    for version,resource_gate,event_gate,messages,field_base in variants:
         labels,size=layout(version,resource_gate=resource_gate,event_gate=event_gate,
-                           messages=messages, retired_guard=messages)
+                           messages=messages, retired_guard=messages, field_base=field_base)
         candidate=first_site+displacement-labels['apOwnedBind']
         if process.read(base+candidate,8)==struct.pack('>2I',0x41504f57,version):
             break
@@ -207,7 +216,8 @@ def inspect(process, base):
     if process.read(base+submit, 16) != bytes.fromhex("9421ffe07c0802a69001002493e1001c"):
         raise ValueError("owner submit prologue mismatch")
     result=dict(address=data, submit=submit, extension_size=size, hooks=hooks,
-                state=state, version=version, resource_gate=resource_gate, event_gate=event_gate)
+                state=state, version=version, resource_gate=resource_gate, event_gate=event_gate,
+                field_base=field_base)
     if version==2:
         from tools.native_presentation_join import SITES as join_sites
         # Historical owner-v2 builds and the executor-reuse fix share the
@@ -215,7 +225,7 @@ def inspect(process, base):
         for retired_guard in ((True,) if messages else (False, True)):
             candidate_labels, candidate_size = layout(
                 2, retired_guard=retired_guard, resource_gate=resource_gate,event_gate=event_gate,
-                messages=messages)
+                messages=messages, field_base=field_base)
             if all(process.read(base+site, 4) == (
                     0x48000000 | ((data+candidate_labels[f'apJoin{i}']-site)&0x03fffffc)
                     ).to_bytes(4, 'big')

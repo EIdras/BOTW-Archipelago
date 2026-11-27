@@ -93,6 +93,9 @@ def generate(*, resource_gate=False, event_gate=False, tower_maps=False, bike_an
     if cutscene_skip:
         from botw_patch.cutscene_skip import patch_injection as cutscene_stage
         injection = cutscene_stage(injection)
+    # Each field through its own high half, wherever the cave lands (last stage).
+    from tools.build_field_base_native import patch_injection as field_base_stage
+    injection = field_base_stage(injection)
     from tools.patch_lint import lint
     problems = lint(injection)
     if problems:

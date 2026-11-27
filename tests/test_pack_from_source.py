@@ -105,7 +105,7 @@ hashes = {n:digest(raw) for n,raw in tree(a).items() if n != 'manifest.json'}
 # the Archipelago quest (QuestProduct, entries, ActorInfo, texts in 7 languages), the sanctum's gate, the gifts of the
 # Zora King, Kima, Cima and Laflat, Goron City's armor shop, Purah's upgrades and her camera.
 assert len(hashes) == 44
-assert digest(encode(hashes)) == '06e997b5ae269886a80cda87149c44e94ffcb3ac00f84d80ffe4c1c5b06c3c96', 'new pin: ' + digest(encode(hashes))
+assert digest(encode(hashes)) == '935540fae65f092612a3086b3cb674323194f0772cc31c43f3ee697f8a7016d3', 'new pin: ' + digest(encode(hashes))
 binding = load_seed(work/'analysis.json', 1, work/'seed.zip')
 verify_pack(a, binding)
 try:
