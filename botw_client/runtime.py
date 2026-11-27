@@ -491,7 +491,11 @@ class BotwClientRuntime:
         await self._load_scouts(
             [name for name in target_names if name != GOAL_LOCATION])
         self._acknowledge_checks()
+        self._resend_unknown_checks()
         await self.ap.sync()
+        if self.state.get("goal_sent"):
+            # Sent to another room of this seed, maybe: said again, once per connection.
+            await self.ap.send_goal()
         self._ap_session_ready = True
 
     async def _connect_game(self):
@@ -1360,6 +1364,22 @@ class BotwClientRuntime:
         if kept != pending:
             self.state["pending_checks"] = kept
             self.state_store.save()
+
+    def _resend_unknown_checks(self):
+        """The checks this game saw that the room does not have (another room of
+        the same seed got them, e.g. a second server on this computer): sent
+        again, without their windows. The client's state is the seed's, not the
+        room's, and a check it saw is never detected twice."""
+        pending = self.state["pending_checks"]
+        lost = [name for name in self.state.get("observed_checks", [])
+                if name in self.ap.location_id_by_name and name in (self._session_locations or ())
+                and self.ap.location_id_by_name[name] not in self.ap.checked_locations
+                and name not in pending]
+        if lost:
+            pending.extend(lost)
+            self.state_store.save()
+            self.log(f"{len(lost)} checks seen in this game but not in this room: sent again "
+                     f"({', '.join(lost[:5])}{', ...' if len(lost) > 5 else ''})")
 
     async def _flush_checks(self):
         if not self.ap.connected:
