@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from tools import play_seed
+from tools import local_server, play_seed
 
 from . import seeds
 
@@ -45,15 +45,24 @@ def can_host(seed: seeds.PreparedSeed) -> bool:
 
 def remembered(seed: seeds.PreparedSeed) -> Room:
     """The room chosen last time; the first time, the one written in a slot
-    file downloaded from the room's page."""
+    file downloaded from the room's page, or a server already on this computer
+    (hosting the seed beside it would make a second room)."""
     try:
         saved = json.loads((seed.folder / FILE).read_text(encoding="utf-8"))
         room = str(saved.get("room", ""))
     except (OSError, ValueError, AttributeError):
-        return Room(address=_slot_file_room(seed.folder))
+        address = _slot_file_room(seed.folder)
+        if not address and local_server.answering():
+            address = local_server.ADDRESS
+        return Room(address=address)
     if room.lower() == LOCAL:
         return Room(hosted_here=can_host(seed), open_to_network=bool(saved.get("open")))
     return Room(address=room)
+
+
+def host_refused() -> str:
+    """Why the seed cannot be hosted here now, or ""."""
+    return local_server.already_hosted() if local_server.answering() else ""
 
 
 def remember(seed: seeds.PreparedSeed, room: Room) -> None:

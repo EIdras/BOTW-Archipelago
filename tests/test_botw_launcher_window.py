@@ -133,6 +133,26 @@ class PlayPageTests(Window):
             self.assertEqual(view.mode.get(), "host")
             self.assertIn("disabled", view.address.state())
 
+    def test_a_server_already_here_is_joined_and_never_doubled(self):
+        # Archipelago's Host serving the seed on this computer: a second room beside it
+        # would keep the client's checks from the tracker and the other players.
+        self.seed("111", hostable=True)
+        with mock.patch("tools.play_seed.archipelago_here", return_value=True), \
+                mock.patch("tools.local_server.answering", return_value=True):
+            window = self.open()
+            self.patch(window.context.jobs, "start", mock.Mock())
+            view = window.play_page.seeds
+            self.assertEqual((view.mode.get(), view.address.get()), ("join", "localhost:38281"))
+            asked = []
+            view.play_requested.connect(lambda seed, room, password: asked.append(room))
+            view.mode.set("host")
+            view.play()
+            self.assertEqual(asked, [])
+            self.assertIn("Join a room", text_of(view.problem))
+            view.mode.set("join")
+            view.play()
+            self.assertEqual(asked, [rooms.Room(address="localhost:38281")])
+
     def test_a_seed_this_version_cannot_play_is_offered_the_newest_version_of_its_world_and_its_own(self):
         older = max(schema for schema in worlds.LEGACY if schema < WORLD_SCHEMA)    # the newest released before
         first = worlds.LEGACY[older]

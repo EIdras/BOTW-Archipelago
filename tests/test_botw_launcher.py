@@ -19,7 +19,7 @@ from botw_client.version import VERSION, parse
 from botw_launcher import jobs, logs, settings, versions
 from botw_launcher.core import output, profile, rooms, seeds, storage, updates, worlds
 from tests.test_play_pack import slot_file
-from tools import cemu_profile, play_seed
+from tools import cemu_profile, local_server, play_seed
 from tools.play_mods import Mods
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +48,8 @@ class Data(unittest.TestCase):
         self.data.mkdir()
         self.seeds = self.data / "play-seeds"
         self.patch(play_seed, "PLAY_SEEDS", self.seeds)
+        # No Archipelago server on this computer, whatever runs on the tester's.
+        self.patch(local_server, "answering", lambda *arguments, **keys: False)
         self.patch(play_seed, "PACKS", self.data / "packs-from-source")
         self.patch(cemu_profile, "PROFILE", self.data / "cemu-validation")
         self.patch(cemu_profile, "PORTABLE", self.data / "cemu-validation/portable")
@@ -265,6 +267,16 @@ class RoomTests(Data):
         folder = self.seed("111", archive=file.name)
         (folder / file.name).write_bytes(file.read_bytes())
         self.assertEqual(rooms.remembered(seeds.read("111")).address, "archipelago.gg:54321")
+
+    def test_a_server_already_here_is_joined_not_doubled(self):
+        # A seed never played, while Archipelago's Host serves on this computer.
+        seed = self.prepared(hostable=True)
+        with mock.patch.object(local_server, "answering", return_value=True):
+            self.assertEqual(rooms.remembered(seed), rooms.Room(address="localhost:38281"))
+            self.assertIn("Join a room", rooms.host_refused())
+        with mock.patch.object(local_server, "answering", return_value=False):
+            self.assertEqual(rooms.remembered(seed), rooms.Room())
+            self.assertEqual(rooms.host_refused(), "")
 
     def test_an_address_is_taken_as_the_rooms_page_shows_it(self):
         self.assertEqual(rooms.normalized("  archipelago.gg:12345 "), "archipelago.gg:12345")

@@ -384,6 +384,10 @@ def run(seed: str | None, *, pack: Path | None = None, prepare_only: bool = Fals
     if not connect and not hostable(report):
         raise SystemExit("This seed was prepared from its slot file only: a local server needs "
                          "the seed's zip, and Archipelago. Join the room hosting it: --connect <address>.")
+    if not connect and not prepare_only:
+        from tools import local_server
+        if local_server.answering():
+            raise SystemExit(local_server.already_hosted())
     pack_manifest = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
     # The AP journal lives in the game's tip frame; every pack carries it.
     journal = pack_manifest.get("ap_journal") == "tip_channel"

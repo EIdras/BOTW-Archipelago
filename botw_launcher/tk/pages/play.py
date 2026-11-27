@@ -437,6 +437,10 @@ class SeedsView(Page):
                 self.problem.pack(fill="x", pady=theme.px(10, 0), before=self.actions)
                 self.address.focus_set()
                 return
+        elif refused := rooms.host_refused():
+            self.problem.configure(text=refused)
+            self.problem.pack(fill="x", pady=theme.px(10, 0), before=self.actions)
+            return
         self.problem.pack_forget()
         rooms.remember(seed, room)
         self.play_requested.emit(seed, room, self.password.get())
