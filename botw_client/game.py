@@ -123,6 +123,9 @@ class BotwGame:
         ok, passages, tick = cave.resolve_ready()
         if not ok:
             self.close()
+            if tick == 0:
+                # The per-frame hook has not run yet: the game is still starting.
+                raise GameNotReady("waiting for the game's first frame")
             raise GameNotReady(
                 f"invalid pointer resolver: {passages} passes, tick={tick}; "
                 "CLOSE AND REOPEN CEMU")
