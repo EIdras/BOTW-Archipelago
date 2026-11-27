@@ -462,10 +462,11 @@ class SeedsView(Page):
         what = "its folder and its game pack" if going.with_pack else "its folder"
         hosted = (" The progress of the game hosted on this computer goes with it."
                   if going.with_hosted_progress else "")
+        saves = ("\n\nIts Breath of the Wild game, saved in its folder, goes with it."
+                 if going.with_saves else "")
         if not dialogs.ask(
                 self, f"Delete {seed.slot}'s seed?", f"Seed {seed.name}: this removes {what} "
-                f"({human_size(going.size)}).{hosted}\n\nYour Breath of the Wild saves are not touched: they "
-                "stay in the game profile.", yes="Delete", danger=True):
+                f"({human_size(going.size)}).{hosted}{saves}", yes="Delete", danger=True):
             return
         try:
             seeds.delete(seed.name)

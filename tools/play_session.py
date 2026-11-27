@@ -371,6 +371,20 @@ def main(argv: list[str] | None = None) -> None:
         aids=aids, damage=damage)
 
 
+def saves_line(saves: dict) -> str:
+    """What the session did with the play account's saves (tools/seed_saves.py)."""
+    line = {"new": "this seed has no game yet: start a new game.",
+            "loaded": "this seed's game is back in the play account.",
+            "kept": "the play account holds this seed's game."}[saves["event"]]
+    if saves.get("put_away_backup"):
+        line = f"the game of deleted seed {saves['put_away']} was copied to {saves['put_away_backup']}; " + line
+    elif saves.get("put_away"):
+        line = f"seed {saves['put_away']}'s game was stored in its folder; " + line
+    if saves.get("adopted"):
+        line += f" Saves no seed held are kept for this seed (copied to {saves['backup']})."
+    return "Saves: " + line
+
+
 def run(seed: str | None, *, pack: Path | None = None, prepare_only: bool = False, speed: float = 1.0,
         connect: str | None = None, password: str | None = None, host: bool = False,
         aids: list[str] = (), damage: int = 1) -> None:
@@ -429,7 +443,13 @@ def run(seed: str | None, *, pack: Path | None = None, prepare_only: bool = Fals
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     session = folder / "sessions" / stamp
     session.mkdir(parents=True)
-    play_saves = profile.SAVES / f"{profile.PLAY_ACCOUNT:08x}"
+    # Each seed its own game (tools/seed_saves.py): its saves into the play
+    # account now, back into its folder once Cemu closes.
+    from tools import seed_saves
+    account_saves = seed_saves.of_profile()
+    play_saves = account_saves.live
+    saves = seed_saves.take(account_saves, folder)
+    print(saves_line(saves), flush=True)
     result = {"schema": 1, "started_utc": stamp, "seed": folder.name, "pack": pack.name,
               "locomotion_speed_multiplier": speed,
               "test_aids": [{k: v for k, v in entry.items() if k != "files"} for entry in aid_packs],
@@ -438,7 +458,7 @@ def run(seed: str | None, *, pack: Path | None = None, prepare_only: bool = Fals
               "player_packs": [{"entry": mod.entry, "priority": mod.priority,
                                 "carried": mod.entry not in mods.left} for mod in mods.found],
               "added_packs": [mod.entry for mod in mods.added], "mem2_end": mods.mem2_end,
-              "play_saves_before": tree_hashes(play_saves), "status": "running"}
+              "saves": saves, "play_saves_before": tree_hashes(play_saves), "status": "running"}
     # A hard crash of this console must land in the report: faulthandler
     # catches native faults, the hooks catch Python errors, and stderr is
     # copied into the session folder.
@@ -477,6 +497,12 @@ def run(seed: str | None, *, pack: Path | None = None, prepare_only: bool = Fals
             print("Close Cemu to end the session.", flush=True)
             process.wait()
         result["play_saves_after"] = tree_hashes(play_saves)
+        try:
+            saves["put_back"] = seed_saves.put_back(account_saves, folder)
+        except OSError as exc:
+            saves["put_back_error"] = f"{type(exc).__name__}: {exc}"
+            print(f"WARNING: this seed's saves were not stored in its folder ({exc}); "
+                  "the next session stores them.", flush=True)
         result["source_saves_unchanged"] = tree_hashes(source_saves) == source_saves_before
         cemu_log = portable / "log.txt"
         if cemu_log.exists():

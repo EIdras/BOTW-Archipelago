@@ -66,7 +66,8 @@ Cemu starts with the seed's game pack, and the window follows the session: the g
 save linked to the seed, with the checks found and the items received.
 
 > [!IMPORTANT]
-> **Start a new game** for a new seed: a save is bound to the seed it was started with.
+> Each seed has its own game: the launcher keeps its saves in the seed's folder and puts them back at each
+> session. A seed played for the first time has no save yet: **start a new game**. Deleting a seed deletes its game.
 
 Play normally: your items arrive in the game, and the Archipelago journal, top right of the screen, says what you
 send and receive. [In the game](ingame_en.md) shows what to expect.
@@ -153,8 +154,7 @@ Archipelago's cache: `%LOCALAPPDATA%\Archipelago\Cache\botw` on Windows, `~/.cac
 ## Uninstalling
 
 Delete `botw.apworld` from Archipelago's `custom_worlds` folder (on Linux, `~/.local/share/Archipelago/worlds`),
-then the data folder (**Storage** shows where it is): the profile, with the saves of your Archipelago games, and the
-seeds. Archipelago's cache folder named above can go too. Your Cemu installation was never modified.
+then the data folder (**Storage** shows where it is): the profile, and the seeds with the saves of their games. Archipelago's cache folder named above can go too. Your Cemu installation was never modified.
 
 ---
 

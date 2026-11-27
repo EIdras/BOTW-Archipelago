@@ -45,8 +45,9 @@ dont il a besoin (environ 14 Mo, 18 Mo sous Linux, depuis internet), puis sa fen
 
 Cemu démarre, et la fenêtre suit la session : les objets envoyés et reçus, en couleurs comme dans le client
 d'Archipelago, le chat de la salle et ses commandes (`/hint <objet>`). La page **Hints** liste les indices de la
-salle et en demande pendant une session. **Commencez une nouvelle partie** pour une nouvelle seed : une sauvegarde
-reste liée à sa seed. Fermer Cemu termine la session ; **Play again** la relance.
+salle et en demande pendant une session. Chaque seed a sa propre partie : le lanceur
+range ses sauvegardes dans le dossier de la seed et les remet à chaque session. Une seed jouée pour la première fois
+n'a pas encore de sauvegarde : **commencez une nouvelle partie**. Supprimer une seed supprime sa partie. Fermer Cemu termine la session ; **Play again** la relance.
 
 Le lanceur propose lui-même les nouvelles versions : **Install** remplace votre `botw.apworld`, puis il faut
 fermer et rouvrir Archipelago. Une seed d'avant la version 0.4.0 s'ouvre avec **Play with version X**, qui

@@ -238,7 +238,11 @@ version than its builder plays it.
 ## The play session (`tools/play_session.py`)
 
 Runs Cemu on the isolated profile of `tools/cemu_profile.py` with the seed's pack and the copies of the player's
-graphic packs, and the client, until Cemu closes. The client joins the room hosting the seed (`--connect`,
+graphic packs, and the client, until Cemu closes. Each seed has its own game (`tools/seed_saves.py`): the profile has
+one play account, and the game keeps one game per account, so the seed's saves (`play-seeds/<seed>/saves/<title>/`)
+are put in the account before Cemu starts and stored back once it closes; the game's settings (`option.sav`) stay.
+The account's holder, written in the profile, settles at the next start a session whose window closed before Cemu,
+and saves no seed held go to the seed launched, after a copy. The client joins the room hosting the seed (`--connect`,
 archipelago.gg for instance), or the Archipelago server of the seed, run in process from its zip (its state saved next
 to the seed; `--host` opens it to the network for the other players). Each session writes its logs to
 `play-seeds/<seed>/sessions/` in the data folder (see [Development](development.md#local-folders)).

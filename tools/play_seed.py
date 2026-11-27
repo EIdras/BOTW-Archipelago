@@ -310,7 +310,7 @@ def seed_paths(folder: Path) -> list[Path]:
     """What deleting a prepared seed removes: the pack it selects and that
     pack's copy installed in the Cemu profile, unless another seed selects it,
     then its folder (the seed's copy, the client's state, a local server's
-    .apsave, the sessions' logs). The game's saves, in the profile, stay."""
+    .apsave, the sessions' logs, its Breath of the Wild game: tools/seed_saves.py)."""
     from tools.cemu_profile import PACK_PREFIX, PORTABLE
     pack = pointed_pack(folder)
     others = {pointed_pack(other) for other in folder.parent.iterdir() if other != folder}

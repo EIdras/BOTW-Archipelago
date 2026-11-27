@@ -53,6 +53,12 @@ The seed was generated with `master_mode`: its Master Mode chests are locations,
 them. Load a Master Mode save, or start one with **Master Mode** on the title screen (The Master Trials, DLC 1),
 then start the session again.
 
+**The client stops on "BOTW save not bound to this AP session".**
+The save loaded was started for another seed. Each seed has its own game, which the launcher puts back at each
+session: this happens with a save from before, or one copied in by hand. Load another save of the seed, or start a
+new game. Saves that no seed held when a session started are copied first to the `save-backups` folder of the
+profile (`cemu-validation`, in the data folder).
+
 **"This seed's shrine chests hold their items (shrine_chest_items)..."**
 With `shrine_chest_items`, the shrines are built from the base game installed as a folder, and Cemu no longer lists
 one: install the base game as a folder again (not as a `.wua` or `.wud` file), or play a seed generated without the

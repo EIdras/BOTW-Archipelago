@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Callable
 
-from tools import cemu_profile, play_seed
+from tools import cemu_profile, play_seed, seed_saves
 
 Say = Callable[[str], None]
 SEED_FILE_PATTERNS = "*.apbotw *.apbotw.json *.zip"
@@ -61,6 +61,7 @@ class Deletion:
     size: int
     with_pack: bool
     with_hosted_progress: bool      # the .apsave of a game hosted on this computer
+    with_saves: bool = False        # its Breath of the Wild game (tools/seed_saves.py)
 
 
 def folder_of(name: str) -> Path:
@@ -188,11 +189,11 @@ def deletion(name: str) -> Deletion:
     folder = folder_of(name)
     paths = play_seed.seed_paths(folder)
     return Deletion(name, tuple(paths), sum(map(play_seed.size, paths)), len(paths) > 1,
-                    any(folder.glob("*.apsave")))
+                    any(folder.glob("*.apsave")), any((folder / seed_saves.STORE).rglob("*.sav")))
 
 
 def delete(name: str) -> None:
-    """Delete a prepared seed: its folder and its pack, never the game's saves."""
+    """Delete a prepared seed: its folder, with its Breath of the Wild game, and its pack."""
     # A session open on the seed writes in its folder.
     if cemu_profile.cemu_running():
         raise RuntimeError("Close Cemu before deleting a seed.")
