@@ -26,7 +26,8 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
     freed (no beast can be entered again, and the Champions' Ballad deletes its
     chests): the location whose check also sends it, by the client;
   * requires: Magnesis for an iron chest (buried, sunk or under an iron block);
-    Stasis under a boulder (ROCK); what moving the actor an observer watches takes,
+    Stasis under a boulder (ROCK), Magnesis under an iron one, linked to the chest or
+    right above it; Cryonis for a wooden chest that floats (FLOAT, tools/terrain.py); what moving the actor an observer watches takes,
     when it hides the chest (a ForbidAttention link: MOVED_BY);
     bombs behind a cracked wall or under breakable rocks (BREAKABLE); what the
     saved flag that creates a chest stands for (CREATING_FLAGS: a Divine Beast
@@ -67,6 +68,7 @@ import oead  # noqa: E402
 from botw_patch import chests  # noqa: E402
 from botw_patch.resources import unpack  # noqa: E402
 from tools.map_regions import Beco, area_regions, map_towers  # noqa: E402
+from tools.terrain import Terrain  # noqa: E402
 
 OUTPUT = ROOT / "botw_world/data/chests.json"
 MASTER_OUTPUT = ROOT / "botw_world/data/master_chests.json"
@@ -94,6 +96,14 @@ BOMBS = "Progressive Remote Bomb"
 # but not up a slope or into a hole: the logic asks Stasis only.
 ROCK = "FldObj_PushRock_"
 STASIS = "Progressive Stasis"
+BOULDERS = "FldObj_PushRock"         # a boulder, iron or not
+# A boulder on a chest: its centre less than 1 m aside and 1 to 3.5 m up (one beside it is 2 m aside).
+ON = (1.0, 1.0, 3.5)
+# A wooden chest floats: on water, at its waterline (0.6 m under the surface) or held under it by a
+# boulder, in water deep enough to swim in, where Link cannot open it. Cryonis makes him a block to
+# stand on (pushing the chest to the shore with bombs or arrows is a trick the logic does not ask).
+FLOAT = (0.5, 1.0)                  # metres under the surface, metres of water at least
+CRYONIS = "Cryonis"
 # What moving an actor that a puzzle watches by its name (an ActorObserverTag's ActorName) takes.
 MOVED_BY = {ROCK: STASIS, "Obj_BoardIron": "Magnesis", "Obj_BoxIron": "Magnesis",
             "FldObj_PushRockIron": "Magnesis", **{name: BOMBS for name in BREAKABLE}}
@@ -399,6 +409,12 @@ def watched(obj) -> str:
     return str(obj["!Parameters"]["ActorName"]) if "ActorName" in obj["!Parameters"] else ""
 
 
+def floats(terrain: Terrain, x: float, y: float, z: float) -> bool:
+    """Whether a wooden chest at (x, y, z) floats, or would once freed (FLOAT)."""
+    water, ground = terrain.water(x, z), terrain.ground(x, z)
+    return water is not None and ground is not None and water - y >= FLOAT[0] and water - ground >= FLOAT[1]
+
+
 def watchers(tag, into: dict) -> set[str]:
     """The actors the observers behind a tag watch by their names, through other tags."""
     names, seen, todo = set(), {int(tag["HashId"])}, [tag]
@@ -426,11 +442,13 @@ def rule(table: dict, name: str, chest: str):
     raise ValueError(f"{chest}: created by {name}, which the logic does not know")
 
 
-def rows(game, base: Path, master: bool = False) -> list[dict]:
+def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None) -> list[dict]:
     """The chests' rows, from the update's Bootup.pack and the DLC's map units,
     then the shrines' (shrine_rows, `base`: the base game's content/) and the
-    Divine Beasts' (beast_rows); with `master`, the Master Mode chests' only."""
+    Divine Beasts' (beast_rows); with `master`, the Master Mode chests' only.
+    `terrain`: the water and ground heights (read from the game by default)."""
     content = game.content
+    terrain = terrain or Terrain(base_content(), content)
     bootup = oead.Sarc(unpack((content / "Pack/Bootup.pack").read_bytes()))
     heat = burning(bootup)
     towers = map_towers(content)
@@ -447,6 +465,7 @@ def rows(game, base: Path, master: bool = False) -> list[dict]:
         for link in (obj["LinksToObj"] if "LinksToObj" in obj else []):
             into.setdefault(int(link["DestUnitHashId"]), []).append((str(link["DefinitionName"]), obj))
     breakables = [obj for obj in objects.values() if str(obj["UnitConfigName"]).startswith(BREAKABLE[:2])]
+    boulders = [obj for obj in objects.values() if str(obj["UnitConfigName"]).startswith(BOULDERS)]
     out = []
     for obj in objects.values():
         if not chest_of(obj):
@@ -468,20 +487,26 @@ def rows(game, base: Path, master: bool = False) -> list[dict]:
         below = [str(objects[int(link["DestUnitHashId"])]["UnitConfigName"])
                  for link in (obj["LinksToObj"] if "LinksToObj" in obj else [])
                  if str(link["DefinitionName"]) == "StackLink" and int(link["DestUnitHashId"]) in objects]
+        # A boulder on the chest, linked to it or not (two chests may share one, linked to one).
+        over = below + [str(other["UnitConfigName"]) for other in boulders
+                        if math.hypot(float(other["Translate"][0]) - x, float(other["Translate"][2]) - z) < ON[0]
+                        and ON[1] < float(other["Translate"][1]) - y < ON[2]]
         kind = label(obj, parameters)
         asks = [rule(CREATING_FLAGS, name, flag) for name in flags] + \
                [rule(CREATING_ACTORS, name, flag) for name in actors]
         requires = {name for ask in asks if isinstance(ask, tuple) for name in ask}
         requires |= {ask for ask in asks if ask == BOMBS}
         if str(obj["UnitConfigName"]).startswith("TBox_Field_Iron") or kind == "Buried" \
-                or any(name.startswith("FldObj_PushRockIron") for name in below):
+                or any(name.startswith("FldObj_PushRockIron") for name in over):
             requires.add("Magnesis")
         if "Obj_RockCover" in below or any(
                 abs(float(other["Translate"][0]) - x) < NEAR[0] and abs(float(other["Translate"][2]) - z) < NEAR[0]
                 and abs(float(other["Translate"][1]) - y) < NEAR[1] for other in breakables):
             requires.add(BOMBS)
-        if any(name.startswith(ROCK) for name in below):
+        if any(name.startswith(ROCK) for name in over):
             requires.add(STASIS)
+        if kind == "Wooden" and floats(terrain, x, y, z):
+            requires.add(CRYONIS)
         requires |= {item for definition, source in links if definition == "ForbidAttention"
                      for name in watchers(source, into) for item in [moved_by(name)] if item}
         requires |= {item for area, item in GUARDED.items() if inside(objects[area], x, z)}
@@ -491,7 +516,7 @@ def rows(game, base: Path, master: bool = False) -> list[dict]:
                   "ice" if frozen else
                   "fight" if "fight" in asks else
                   "spawned" if "spawned" in asks else
-                  "rock" if any(name.startswith("FldObj_PushRock_") for name in below) else None)
+                  "rock" if any(name.startswith(ROCK) for name in over) else None)
         number = int(items[flag].rsplit("_", 1)[1])
         region = named[towers.at(x, z)]
         out.append({"number": number, "flag": flag, "kind": (MASTER_KIND if master else "") + kind,
@@ -518,7 +543,9 @@ def main() -> None:
     from tools.build_resources_from_source import game_files
     game = game_files(cemu_profile.update() / "content")
     with game.active():
-        texts = {OUTPUT: encode(rows(game, base_content())), MASTER_OUTPUT: encode(rows(game, None, master=True))}
+        terrain = Terrain(base_content(), game.content)
+        texts = {OUTPUT: encode(rows(game, base_content(), terrain=terrain)),
+                 MASTER_OUTPUT: encode(rows(game, None, master=True, terrain=terrain))}
     if args.check:
         same = {output: output.is_file() and output.read_bytes().decode("utf-8") == text
                 for output, text in texts.items()}

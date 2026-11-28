@@ -47,7 +47,7 @@ a shrine's chest only changes with its whole shrine, so these shrines are built 
 then shared by every seed. That takes about 1 GB more, and the base game installed as a folder (not a `.wua` or
 `.wud` file); without one, the shrines' chests keep their contents. A Divine Beast cannot be entered again once
 freed: the chests left inside are sent then. The chests hold nothing needed to finish a game, unless
-`chest_progression`: the logic then asks what opening each one takes (runes, bombs, Death Mountain's heat, a Divine
+`chest_progression`: the logic then asks what opening each one takes (runes, Cryonis for one floating on water, bombs, Death Mountain's heat, a Divine
 Beast freed, the Gerudo Set in Gerudo Town, and every rune inside a shrine or a Divine Beast). A chest frozen in ice,
 under a boulder, after a Lynel's fight or made by a side quest still holds nothing needed, and a buried one nothing
 needed in the first half of the game.

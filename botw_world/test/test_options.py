@@ -239,7 +239,7 @@ class TestChestProgression(BotwTestBase):
                     if loc.progress_type == LocationProgressType.EXCLUDED}
         self.assertEqual(excluded & self.world.location_name_groups["Chests"],
                          {row["name"] for row in CHESTS if row["no_progression"]})
-        self.assertEqual(len(CHESTS) - len(excluded), 1339)
+        self.assertEqual(len(CHESTS) - len(excluded), 1336)
 
     def test_a_gerudo_town_chest_asks_for_the_gerudo_set(self) -> None:
         town = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
