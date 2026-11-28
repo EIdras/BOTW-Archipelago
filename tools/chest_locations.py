@@ -26,6 +26,8 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
     freed (no beast can be entered again, and the Champions' Ballad deletes its
     chests): the location whose check also sends it, by the client;
   * requires: Magnesis for an iron chest (buried, sunk or under an iron block);
+    Stasis under a boulder (ROCK); what moving the actor an observer watches takes,
+    when it hides the chest (a ForbidAttention link: MOVED_BY);
     bombs behind a cracked wall or under breakable rocks (BREAKABLE); what the
     saved flag that creates a chest stands for (CREATING_FLAGS: a Divine Beast
     freed, every shrine cleared, Master Kohga beaten); what the guards of an
@@ -88,6 +90,13 @@ NEAR = (2.5, 3.0)
 TAGS = ("LinkTag", "SwitchTimeLag", "EventTag", "AreaCulling")
 NEGATING = ("LinkTagNAnd", "LinkTagNOr", "LinkTagXOr")
 BOMBS = "Progressive Remote Bomb"
+# A boulder to push (FldObj_PushRock_*, not the iron one): Stasis. Bombs and bomb arrows move some,
+# but not up a slope or into a hole: the logic asks Stasis only.
+ROCK = "FldObj_PushRock_"
+STASIS = "Progressive Stasis"
+# What moving an actor that a puzzle watches by its name (an ActorObserverTag's ActorName) takes.
+MOVED_BY = {ROCK: STASIS, "Obj_BoardIron": "Magnesis", "Obj_BoxIron": "Magnesis",
+            "FldObj_PushRockIron": "Magnesis", **{name: BOMBS for name in BREAKABLE}}
 # The world's (botw_world/catalog.py): every shrine cleared.
 ALL_SHRINES = "All Shrines"
 # The saved flags that create chests (the start of their names): what the logic asks
@@ -383,6 +392,32 @@ def creation(tag, into: dict) -> tuple[set[str], set[str], bool]:
     return flags, actors, negated
 
 
+def watched(obj) -> str:
+    """The actor an ActorObserverTag watches by its name, or ""."""
+    if str(obj["UnitConfigName"]) != "ActorObserverTag" or "!Parameters" not in obj:
+        return ""
+    return str(obj["!Parameters"]["ActorName"]) if "ActorName" in obj["!Parameters"] else ""
+
+
+def watchers(tag, into: dict) -> set[str]:
+    """The actors the observers behind a tag watch by their names, through other tags."""
+    names, seen, todo = set(), {int(tag["HashId"])}, [tag]
+    while todo:
+        current = todo.pop()
+        names.add(watched(current))
+        for _definition, source in into.get(int(current["HashId"]), ()):
+            if int(source["HashId"]) not in seen:
+                seen.add(int(source["HashId"]))
+                if str(source["UnitConfigName"]).startswith(TAGS) or watched(source):
+                    todo.append(source)
+    return names - {""}
+
+
+def moved_by(name: str) -> str | None:
+    """What moving a watched actor takes (MOVED_BY), if the world has it."""
+    return next((item for start, item in MOVED_BY.items() if name.startswith(start)), None)
+
+
 def rule(table: dict, name: str, chest: str):
     """What `table` (CREATING_FLAGS, CREATING_ACTORS) says of `name`, by its start."""
     for start, ask in table.items():
@@ -445,6 +480,10 @@ def rows(game, base: Path, master: bool = False) -> list[dict]:
                 abs(float(other["Translate"][0]) - x) < NEAR[0] and abs(float(other["Translate"][2]) - z) < NEAR[0]
                 and abs(float(other["Translate"][1]) - y) < NEAR[1] for other in breakables):
             requires.add(BOMBS)
+        if any(name.startswith(ROCK) for name in below):
+            requires.add(STASIS)
+        requires |= {item for definition, source in links if definition == "ForbidAttention"
+                     for name in watchers(source, into) for item in [moved_by(name)] if item}
         requires |= {item for area, item in GUARDED.items() if inside(objects[area], x, z)}
         frozen = any(definition == "Freeze" or str(source["UnitConfigName"]).startswith("IceWall")
                      for definition, source in links)

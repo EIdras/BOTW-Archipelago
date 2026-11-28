@@ -83,6 +83,16 @@ class WorldTests(unittest.TestCase):
         self.assertEqual([row["name"] for row in rows],
                          ["Lake - Iron Chest 2", "Lake - Iron Chest 1", "Lake - Stone Chest", "Cape - Iron Chest"])
 
+    def test_a_chest_under_what_an_observer_watches_takes_what_moves_it(self):
+        rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
+        requires = {row["name"]: row["requires"] for row in rows}
+        # Under a boulder: on it (StackLink), or watched by an observer that hides the chest (ForbidAttention).
+        self.assertEqual({name for name, items in requires.items() if "Progressive Stasis" in items},
+                         {"Great Plateau - Stone Chest 4", *(f"{place} - Wooden Chest {n}"
+                                                             for place in ("Riola Spring", "Corta Lake") for n in (3, 4))})
+        # Under an iron plate an observer watches.
+        self.assertEqual(requires["East Post Ruins - Stone Chest 2"], ["Magnesis"])
+
     def test_the_world_numbers_its_chests_as_the_pack(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
         source = (ROOT / "botw_world/catalog.py").read_text(encoding="utf-8")

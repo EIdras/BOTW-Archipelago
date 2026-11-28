@@ -15,7 +15,8 @@ order of their flags from 1:
   * heat: an Eldin climate that sets Link on fire at its position;
   * requires: what its puzzle takes, from the actors linked to it, either way and
     through link tags (LINK_TAGS), or right next to it: bombs for a cracked wall or
-    breakable rocks (the chests' BREAKABLE), Magnesis for an iron plate, box, block or
+    breakable rocks (the chests' BREAKABLE), Stasis for a boulder the puzzle watches (the
+    chests' ROCK: rolled into a hole, pushed up a slope), Magnesis for an iron plate, box, block or
     chain (IRON: by a Korok well, a chained iron ball to lift out of the mud into a stump; the
     metal block missing from a set to match); the Gerudo Set inside Gerudo Town (the chests'
     GUARDED); and for a few, what their links do not show (EXTRA);
@@ -38,8 +39,8 @@ import oead  # noqa: E402
 
 from botw_patch import chests  # noqa: E402
 from botw_patch.resources import unpack  # noqa: E402
-from tools.chest_locations import (BOMBS, BREAKABLE, GUARDED, NEAR, burning, encode, inside,  # noqa: E402
-                                   name_rows, places)
+from tools.chest_locations import (BOMBS, BREAKABLE, GUARDED, NEAR, ROCK, STASIS, burning, encode,  # noqa: E402
+                                   inside, name_rows, places, watched)
 from tools.map_regions import area_regions, map_towers  # noqa: E402
 
 OUTPUT = ROOT / "botw_world/data/koroks.json"
@@ -79,6 +80,8 @@ def puzzle(korok, by: dict, links: dict) -> set[str]:
                 name = str(by[other]["UnitConfigName"])
                 if name not in ACTORS:
                     names.add(name)
+                    # A boulder the puzzle watches by its name, with no link to it.
+                    names.add(watched(by[other]) or name)
                     if name.startswith(LINK_TAGS):
                         reached.append(other)
         frontier = reached
@@ -93,6 +96,7 @@ def requirements(korok, names: set[str], nearby: list, guarded: list) -> tuple[l
              and abs(float(obj["Translate"][1]) - y) < NEAR[1]}
     requires = {BOMBS for name in names | close if name.startswith(BREAKABLE)}
     requires |= {"Magnesis" for name in names | close if name.startswith(IRON)}
+    requires |= {STASIS for name in names if name.startswith(ROCK)}
     requires |= {item for area, item in guarded if inside(area, x, z)}
     reason = next((why for actor, why in NO_PROGRESSION.items() if any(n.startswith(actor) for n in names)), None)
     return sorted(requires), reason
