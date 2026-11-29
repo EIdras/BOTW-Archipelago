@@ -226,6 +226,26 @@ class MapUnitTests(unittest.TestCase):
             self.assertEqual(len({h for h in before if before[h] != after[h]}), len(detail))
             self.assertFalse(left & {row["flag"] for row in detail})
 
+    def test_the_seeds_chests_are_those_of_its_regions(self):
+        rows = [row for path in (chests.LOCATIONS, chests.MASTER_LOCATIONS)
+                for row in json.loads(path.read_text(encoding="utf-8"))]
+        plateau = chests.located({"slot_data": {"sanity_regions": ["Great Plateau"]}})
+        self.assertEqual(plateau, {row["number"] for row in rows if row["region"] == "Great Plateau"})
+        # Every region, or a seed made before the option: every chest of the data.
+        self.assertIsNone(chests.located({"slot_data": {"sanity_regions": list(chests.SANITY_REGIONS)}}))
+        self.assertIsNone(chests.located({"slot_data": {}}))
+
+    def test_the_seeds_chests_are_those_of_its_kinds_of_places(self):
+        rows = [row for path in (chests.LOCATIONS, chests.MASTER_LOCATIONS)
+                for row in json.loads(path.read_text(encoding="utf-8"))]
+        towns = chests.located({"slot_data": {"chest_areas": ["Towns"]}})
+        self.assertEqual(towns, {row["number"] for row in rows if row["area"] == "Towns"})
+        self.assertEqual(len(towns), 33)
+        both = chests.located({"slot_data": {"chest_areas": ["Shrines"], "sanity_regions": ["Great Plateau"]}})
+        self.assertEqual(both, {row["number"] for row in rows
+                                if row["area"] == "Shrines" and row["region"] == "Great Plateau"})
+        self.assertIsNone(chests.located({"slot_data": {"chest_areas": list(chests.CHEST_AREAS)}}))
+
     @full_build
     def test_the_numbers_follow_the_flags(self):
         items = chests.numbering({name: (AOC / chests.unit(name)).read_bytes() for name in chests.MAP_HASHES})

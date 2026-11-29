@@ -137,6 +137,11 @@ PLATEAU_RUNES = {name: row["runes"] for name, row in LOGIC.items()
 # reveals the area of the game's map named after it (tools/map_regions.py); with
 # tower_maps on region_keys, a region's locations are in logic once its map is in.
 MAPS = {row["name"][:-len(" Map")]: row["name"] for row in ITEMS if "Map" in row.get("category", ())}
+# The regions sanity_regions chooses among: those of the chests and the Koroks (the 15 of the towers'
+# areas; Hyrule Castle's chests are in Central's).
+SANITY_REGIONS = tuple(sorted({row["region"] for row in [*CHESTS, *MASTER_CHESTS, *KOROKS]}))
+# The kinds of places chest_areas chooses among (the chests' area, tools/chest_locations.py).
+CHEST_AREAS = ("Overworld", "Towns", "Hyrule Castle", "Shrines", "Divine Beasts")
 # Regions whose locations need no map: the Plateau, where the game starts, and
 # Hyrule Castle (Ganon), which the sanctum's own options gate.
 MAPLESS_REGIONS = frozenset({"Great Plateau", "Hyrule Castle"})

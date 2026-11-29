@@ -372,7 +372,7 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
         # With master_mode, the Master Mode chests too.
         shrines, master = shrine_chests_built(status), chests.master_asked(status)
         files, edits = chests.generate(files, game, names=chests.placed_names(status, shrines, master),
-                                       shrines=shrines, master=master)
+                                       shrines=shrines, master=master, seed_chests=chests.located(status))
         changes.extend(edits)
         # The chests numbered within `held` hold their item: the shrines' keep their treasure,
         # but with `shrines`, which the session then loads (tools/play_session.py).
@@ -472,6 +472,13 @@ def build(content, output: Path, *, binding_token: int, shops: list | None = Non
             chests.AOC_PREFIX + chests.beast_pack(beast): sha for beast, sha in chests.BEAST_PACK_HASHES.items()}}
         manifest["source_hashes"].update({name: digest((ROOT / name).read_bytes())
                                           for name in chests.SOURCE_FILES})
+        regions_chosen = status.get("slot_data", {}).get("sanity_regions")
+        if regions_chosen is not None and set(regions_chosen) != set(chests.SANITY_REGIONS):
+            # Only for a part of the regions, so that the seeds with every one keep their identity.
+            manifest["sanity_regions"] = sorted(regions_chosen)
+        areas_chosen = status.get("slot_data", {}).get("chest_areas")
+        if areas_chosen is not None and set(areas_chosen) != set(chests.CHEST_AREAS):
+            manifest["chest_areas"] = sorted(areas_chosen)
     if chests.master_asked(status):
         manifest["master_chests"] = chests.MASTER_CHEST_COUNT
         manifest["input_hashes"].update({chests.AOC_PREFIX + chests.unit(name): sha

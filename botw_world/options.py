@@ -1,10 +1,10 @@
 """Player options of the Breath of the Wild world."""
 from dataclasses import dataclass
 
-from Options import (Choice, Visibility, DeathLink, OptionCounter, OptionGroup, PerGameCommonOptions, Range,
-                     StartInventoryPool, Toggle)
+from Options import (Choice, Visibility, DeathLink, OptionCounter, OptionGroup, OptionSet, PerGameCommonOptions,
+                     Range, StartInventoryPool, Toggle)
 
-from .catalog import TRAPS
+from .catalog import CHEST_AREAS, SANITY_REGIONS, TRAPS
 
 # Off unless Trap Weights gives them a weight: a seed made before them draws the same traps.
 ELEMENTAL_TRAPS = ("Freeze", "Lightning Strike", "Fire")
@@ -357,6 +357,33 @@ class KorokProgression(Toggle):
     display_name = "Korok Progression"
 
 
+class SanityRegions(OptionSet):
+    """With chest_sanity or korok_sanity, the regions whose chests and Koroks are
+    locations (every region by default): those of the other regions keep their
+    contents and send nothing. A shrine's or a Divine Beast's chests are in the
+    region of its entrance; Hyrule Castle's are in Central. korok_count Koroks are
+    then drawn among these regions' (all of them, if they have fewer)."""
+    display_name = "Sanity Regions"
+    valid_keys = SANITY_REGIONS
+    default = frozenset(SANITY_REGIONS)
+
+
+class ChestAreas(OptionSet):
+    """With chest_sanity, the kinds of places whose chests are locations (all by
+    default), the others keeping their contents and sending nothing:
+    Overworld: Hyrule's surface (1,078 chests), but its towns and Hyrule Castle;
+    Towns: the eight towns and villages (33, among them 12 in Zora's Domain and
+    10 in Gerudo Town);
+    Hyrule Castle: the castle and its moat (69);
+    Shrines: inside the shrines (174);
+    Divine Beasts: inside the Divine Beasts (35).
+    A chest is in the town or the castle its name gives. The Master Mode chests are
+    all of the Overworld. sanity_regions applies too."""
+    display_name = "Chest Areas"
+    valid_keys = CHEST_AREAS
+    default = frozenset(CHEST_AREAS)
+
+
 class SideQuestSanity(Toggle):
     """Whether the side quests are locations: finishing one sends its location's
     item, and a window says what was found and for whom. The quest still gives its
@@ -463,6 +490,8 @@ class BotwOptions(PerGameCommonOptions):
     korok_count: KorokCount
     korok_local_filler: KorokLocalFiller
     korok_progression: KorokProgression
+    sanity_regions: SanityRegions
+    chest_areas: ChestAreas
     side_quest_sanity: SideQuestSanity
     shrine_quest_sanity: ShrineQuestSanity
     quest_progression: QuestProgression
@@ -487,6 +516,7 @@ OPTION_GROUPS = [
     OptionGroup("Spirit Orbs", [SpiritOrbs, StatueOfferings]),
     OptionGroup("Chests", [ChestSanity, ChestProgression, ShrineChestItems, MasterMode]),
     OptionGroup("Koroks", [KorokSanity, KorokCount, KorokLocalFiller, KorokProgression]),
+    OptionGroup("Chest and Korok Regions", [SanityRegions, ChestAreas]),
     OptionGroup("Quests", [SideQuestSanity, ShrineQuestSanity, QuestProgression]),
     OptionGroup("Bosses", [BossSanity, BossProgression]),
     OptionGroup("Bonus Items", [BonusItems]),

@@ -138,6 +138,7 @@ class BotwWorld(World):
                     "sanctum_master_sword", "sanctum_runes", "beedle_shop_items", "stall_items", "tower_maps",
                     "towers_need_maps", "region_lock", "map_travel_points", "bike_anywhere",
                     "cutscene_skip", "spirit_orbs", "statue_offerings", "chest_sanity", "shrine_chest_items", "korok_sanity", "korok_count",
+                    "sanity_regions", "chest_areas",
                     "side_quest_sanity", "shrine_quest_sanity", "boss_sanity", "progressive_horse",
                     "master_mode")
     # The region each map opens: {item: region}.
@@ -187,6 +188,12 @@ class BotwWorld(World):
             raise OptionError(f"{self.player_name}: master_mode needs chest_sanity")
         if self.options.shrine_chest_items and self.options.chest_sanity != ChestSanity.option_ap_items:
             raise OptionError(f"{self.player_name}: shrine_chest_items needs chest_sanity on ap_items")
+        if (self.options.chest_sanity or self.options.korok_sanity) and not self.options.sanity_regions.value:
+            raise OptionError(f"{self.player_name}: sanity_regions needs at least one region")
+        if self.options.chest_sanity and not any(self.in_sanity(row) for row in CHESTS):
+            raise OptionError(f"{self.player_name}: chest_sanity has no chest in sanity_regions and chest_areas")
+        if self.options.shrine_chest_items and "Shrines" not in self.options.chest_areas.value:
+            raise OptionError(f"{self.player_name}: shrine_chest_items needs Shrines in chest_areas")
         if self.options.map_travel_points and self.options.tower_maps == TowerMaps.option_vanilla:
             raise OptionError(f"{self.player_name}: map_travel_points needs the maps as items (tower_maps)")
         passed = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
@@ -243,11 +250,14 @@ class BotwWorld(World):
                 event.place_locked_item(BotwItem(event.name, ItemClassification.progression, None, self.player))
                 self.set_rule(event, self.location_rule(row))
                 region.locations.append(event)
-        # master_mode: the Master Mode chests too, which only a Master Mode save has.
-        self.master_chests = MASTER_CHESTS if self.options.chest_sanity and self.options.master_mode else []
+        # chest_sanity: the chests of sanity_regions and chest_areas; master_mode: the Master Mode
+        # chests too, which only a Master Mode save has.
+        self.chests = [row for row in CHESTS if self.in_sanity(row)] if self.options.chest_sanity else []
+        self.master_chests = [row for row in MASTER_CHESTS if self.in_sanity(row)] \
+            if self.options.chest_sanity and self.options.master_mode else []
         if self.options.chest_sanity:
             # Excluded, but with chest_progression those whose opening the map says.
-            for row in [*CHESTS, *self.master_chests]:
+            for row in [*self.chests, *self.master_chests]:
                 loc = BotwLocation(self.player, row["name"], row["id"], regions[row["region"]])
                 if not self.options.chest_progression or row["no_progression"]:
                     loc.progress_type = LocationProgressType.EXCLUDED
@@ -292,14 +302,21 @@ class BotwWorld(World):
         goal = self.multiworld.get_location(GOAL_LOCATION, self.player)
         goal.place_locked_item(BotwItem("Victory", ItemClassification.progression, None, self.player))
 
+    def in_sanity(self, row: dict) -> bool:
+        """Whether a chest is of sanity_regions and chest_areas."""
+        return row["region"] in self.options.sanity_regions.value and row["area"] in self.options.chest_areas.value
+
     def chosen_koroks(self) -> list[dict]:
-        """korok_sanity's Koroks: korok_count of them drawn by the seed, or those
-        its slot data gives back to Universal Tracker."""
+        """korok_sanity's Koroks: korok_count of them drawn by the seed among those of
+        sanity_regions (all, if they are fewer), or those its slot data gives back to
+        Universal Tracker."""
         if not self.options.korok_sanity:
             return []
         if self.passed_koroks is not None:
             return [row for row in KOROKS if row["id"] in self.passed_koroks]
-        return sorted(self.random.sample(KOROKS, self.options.korok_count.value), key=lambda row: row["number"])
+        koroks = [row for row in KOROKS if row["region"] in self.options.sanity_regions.value]
+        return sorted(self.random.sample(koroks, min(self.options.korok_count.value, len(koroks))),
+                      key=lambda row: row["number"])
 
     def connect_neighbours(self, regions: dict[str, Region]) -> None:
         """region_lock: a region entered from each of its neighbours with its map,
@@ -481,7 +498,7 @@ class BotwWorld(World):
                 item.classification = ItemClassification.filler
         # Traps as many as without the chests, the Koroks, the quests and the bosses, which would bring
         # hundreds more.
-        extra = (len(CHESTS) if self.options.chest_sanity else 0) + len(self.master_chests) \
+        extra = len(self.chests) + len(self.master_chests) \
             + len(self.koroks) - len(local) \
             + len(self.quests) + len(self.bosses)
         filler = capacity - len(pool)
@@ -674,7 +691,7 @@ class BotwWorld(World):
     def generate_output(self, output_directory: str) -> None:
         """The slot file the game pack is built from (slot_file.py): placements and shop prices."""
         placements = []
-        for row in [*LOCATIONS, *(CHESTS if self.options.chest_sanity else ()), *self.master_chests]:
+        for row in [*LOCATIONS, *self.chests, *self.master_chests]:
             if categories(row) & {"Shop", "Stall"} and row["id"] not in self.shop_prices:
                 continue
             loc = self.multiworld.get_location(row["name"], self.player)

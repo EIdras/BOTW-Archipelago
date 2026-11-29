@@ -108,6 +108,10 @@ AP_ITEMS = 2
 # The chests that are the world's locations, by number (tools/chest_locations.py).
 LOCATIONS = Path(__file__).resolve().parents[1] / "botw_world/data/chests.json"
 MASTER_LOCATIONS = LOCATIONS.with_name("master_chests.json")
+# The regions the world's sanity_regions chooses among (botw_world/catalog.py): the chests' 15.
+SANITY_REGIONS = tuple(sorted({row["region"] for row in json.loads(LOCATIONS.read_text(encoding="utf-8"))}))
+# The kinds of places its chest_areas chooses among: the chests' areas.
+CHEST_AREAS = tuple(sorted({row["area"] for row in json.loads(LOCATIONS.read_text(encoding="utf-8"))}))
 # (name, description) per language: its own, else its European counterpart's.
 TEXTS = {
     "EUen": ("Archipelago Item", "An item from the Archipelago multiworld. It has been sent to its owner."),
@@ -379,6 +383,21 @@ def shrine_flag(obj) -> str:
     return f"CDungeon_{obj['UnitConfigName']}_{int(obj['HashId'])}"
 
 
+def located(status: dict | None) -> set[int] | None:
+    """The numbers of the seed's chests that are locations: those of the regions its
+    sanity_regions chose and of the kinds of places its chest_areas chose; None for a
+    seed of every region and every kind (or made before the options)."""
+    slot_data = (status or {}).get("slot_data", {})
+    regions, areas = slot_data.get("sanity_regions"), slot_data.get("chest_areas")
+    regions = None if regions is None or set(regions) >= set(SANITY_REGIONS) else set(regions)
+    areas = None if areas is None or set(areas) >= set(CHEST_AREAS) else set(areas)
+    if regions is None and areas is None:
+        return None
+    return {row["number"] for path in (LOCATIONS, MASTER_LOCATIONS)
+            for row in json.loads(path.read_text(encoding="utf-8"))
+            if (regions is None or row["region"] in regions) and (areas is None or row["area"] in areas)}
+
+
 def holds_item(number: int, shrines: bool = False, master: bool = False) -> bool:
     """Whether the chest numbered `number` holds its item (held())."""
     return any(first <= number <= last for first, last in held(shrines, master))
@@ -539,7 +558,8 @@ def add_info(raw: bytes, items: list[str]) -> tuple[bytes, list[str]]:
 
 def generate(files: dict[str, bytes], content, model: dict[str, bytes] | None = None,
              names: dict[str, tuple[str, str]] | None = None,
-             shrines: bool = False, master: bool = False) -> tuple[dict[str, bytes], list[dict]]:
+             shrines: bool = False, master: bool = False,
+             seed_chests: set[int] | None = None) -> tuple[dict[str, bytes], list[dict]]:
     """Add the chests' item, maps and removal entry to an overlay being built.
 
     `files` must already hold the size table, Bootup.pack and TitleBG.pack
@@ -549,7 +569,8 @@ def generate(files: dict[str, bytes], content, model: dict[str, bytes] | None = 
     left out (or all, without `names`) has the generic texts. With `shrines`, the
     shrines' chests that are locations have their items declared too (their maps
     are the shared shrines', botw_patch/shrine_chests.py). With `master`, the Master
-    Mode chests that are locations hold their items too."""
+    Mode chests that are locations hold their items too. `seed_chests`: the numbers of the
+    seed's chests (located()), the others keeping their contents; None: every chest of the data."""
     from botw_patch.game_files import GameFiles
     from botw_patch.shops import (ICON, ICON_TABLE_MARGIN, MODEL_ACTOR, MODEL_FOLDER, MODEL_REFERENCE,
                                   TITLE_SHA256, model_files)
@@ -583,6 +604,8 @@ def generate(files: dict[str, bytes], content, model: dict[str, bytes] | None = 
         raise ValueError(f"{len(beasts_numbered)} Divine Beast chests found, {BEAST_CHEST_COUNT} expected")
     # Only the chests that are locations hold an item: the others keep their contents.
     located = {row["number"] for row in json.loads(LOCATIONS.read_text(encoding="utf-8"))}
+    if seed_chests is not None:
+        located &= seed_chests
     items = {name: held for name, held in numbered.items() if int(held.rsplit("_", 1)[1]) in located}
     beast_items = {name: held for name, held in beasts_numbered.items()
                    if int(held.rsplit("_", 1)[1]) in located}
@@ -590,6 +613,8 @@ def generate(files: dict[str, bytes], content, model: dict[str, bytes] | None = 
                     if shrines and SHRINES_HELD[0] <= number <= SHRINES_HELD[1]]
     master_located = {row["number"] for row in json.loads(MASTER_LOCATIONS.read_text(encoding="utf-8"))} \
         if master else set()
+    if seed_chests is not None:
+        master_located &= seed_chests
     items.update({name: held for name, held in master_numbered.items()
                   if int(held.rsplit("_", 1)[1]) in master_located})
     actors = sorted([*items.values(), *beast_items.values(), *shrine_items])

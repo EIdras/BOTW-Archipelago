@@ -14,6 +14,10 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
     villages, stables and labs, never a shrine, tower or Divine Beast, nor a name
     several places share. In English (the US and European texts name the places
     alike) and in ASCII;
+  * area: the kind of place chest_areas chooses among (AREA_NAMES): a shrine's or a
+    Divine Beast's chest (dungeon), a town's (its place is one of TOWNS), Hyrule
+    Castle's (its place is one the map shows inside the castle's area, CASTLE) or the
+    rest of the surface's;
   * heat: an Eldin climate that sets Link on fire (EldinClimateLv1 and Lv2: the two
     of TitleBG.pack > WorldMgr/normal.bwinfo with an IgnitedLevel) at its position
     (Bootup.pack > Ecosystem/FieldMapArea.sbeco, then AreaData.sbyml);
@@ -176,6 +180,23 @@ def label(obj, parameters) -> str:
         return "Buried"
     return next((kind for prefix, kind in KINDS.items() if actor.startswith(prefix)),
                 "Iron" if actor.startswith("TBox_Field_Iron") else actor)
+
+
+# chest_areas' kinds of places (area), the towns among the places, and Hyrule Castle's area: the
+# sphere of the LocationTag that names it (Location.smubin's HyruleCastle), its centre (x, z) and radius.
+AREA_NAMES = ("Overworld", "Towns", "Hyrule Castle", "Shrines", "Divine Beasts")
+TOWNS = ("Kakariko Village", "Hateno Village", "Zora's Domain", "Rito Village", "Gerudo Town", "Goron City",
+         "Lurelin Village", "Tarrey Town")
+CASTLE = ((-254.0, -946.4), 350.0)
+
+
+def area(row: dict, castle: set[str]) -> str:
+    """A row's kind of place (AREA_NAMES), from its dungeon or its place's name; `castle`: the
+    places inside Hyrule Castle's area."""
+    if row.get("dungeon"):
+        return "Divine Beasts" if row.get("sent_with") else "Shrines"
+    place = row["name"].rsplit(" - ", 1)[0]
+    return "Towns" if place in TOWNS else "Hyrule Castle" if place in castle else "Overworld"
 
 
 def plain(text: str) -> str:
@@ -530,10 +551,12 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
                     "position": [round(x, 1), round(y, 1), round(z, 1)],
                     "heat": heat(x, z),
                     "requires": sorted(requires), "no_progression": reason})
-    name_chests(out, places(game, bootup), lambda x, z: named[towers.at(x, z)])
-    if master:
-        return sorted(out, key=lambda row: row["number"])
-    return sorted(out + shrine_rows(game, base) + beast_rows(game), key=lambda row: row["number"])
+    marks = places(game, bootup)
+    name_chests(out, marks, lambda x, z: named[towers.at(x, z)])
+    castle = {name for name, x, z in marks if math.dist((x, z), CASTLE[0]) <= CASTLE[1]}
+    if not master:
+        out += shrine_rows(game, base) + beast_rows(game)
+    return sorted(({**row, "area": area(row, castle)} for row in out), key=lambda row: row["number"])
 
 
 def encode(data: list[dict]) -> str:

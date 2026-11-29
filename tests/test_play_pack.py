@@ -224,6 +224,17 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(play_seed.expected_placements({"beedle_shop_items": 1, "stall_items": 3}),
                          base + 16 + 3)
 
+    def test_sanity_regions_place_only_their_chests(self):
+        rows = json.loads((play_seed.ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
+        base = play_seed.expected_placements({})
+        self.assertEqual(play_seed.expected_placements({"chest_sanity": 2}), base + len(rows))
+        plateau = sum(row["region"] == "Great Plateau" for row in rows)
+        self.assertEqual(play_seed.expected_placements({"chest_sanity": 2, "sanity_regions": ["Great Plateau"]}),
+                         base + plateau)
+        castle = sum(row["area"] == "Hyrule Castle" for row in rows)
+        self.assertEqual(play_seed.expected_placements({"chest_sanity": 2, "chest_areas": ["Hyrule Castle"]}),
+                         base + castle)
+
     def test_the_koroks_drawn_are_placements(self):
         base = play_seed.expected_placements({})
         self.assertEqual(play_seed.expected_placements({"korok_sanity": 1, "korok_locations": [20001, 20007]}),

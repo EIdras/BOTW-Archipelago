@@ -9,7 +9,7 @@ from . import BotwTestBase
 from .. import BotwWorld
 from .test_tracker import generate
 from ..catalog import (ALL_SHRINES, BOSS_ID_BASE, BOSSES, CHEST_ID_BASE, CHESTS, EXTRA_FILLER, FILLER, ITEMS,
-                       KOROK_ID_BASE, KOROKS, LOCATIONS, MAPS, QUEST_ID_BASE, QUESTS, RUNES, TRAPS, WEAPONS,
+                       KOROK_ID_BASE, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS, QUEST_ID_BASE, QUESTS, RUNES, TRAPS, WEAPONS,
                        map_keys, requirements)
 
 # The filler of the default options: 159 locations, 119 declared items, 14 maps.
@@ -374,6 +374,69 @@ class TestKorokSanity(BotwTestBase):
         again = generate({}, passthrough=passed, seed=7)
         names = {loc.name for loc in again.get_locations(1) if loc.name in self.world.location_name_groups["Koroks"]}
         self.assertEqual(names, {row["name"] for row in self.world.koroks})
+
+
+class TestSanityRegions(BotwTestBase):
+    options = {"chest_sanity": "check_only", "korok_sanity": True, "korok_count": 900, "korok_local_filler": 0,
+               "sanity_regions": ["Great Plateau", "Hateno"]}
+
+    def test_only_the_chests_and_koroks_of_those_regions_are_locations(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        regions = {"Great Plateau", "Hateno"}
+        self.assertEqual(names & self.world.location_name_groups["Chests"],
+                         {row["name"] for row in CHESTS if row["region"] in regions})
+        # korok_count asks more than these regions have: every one of them.
+        self.assertEqual(names & self.world.location_name_groups["Koroks"],
+                         {row["name"] for row in KOROKS if row["region"] in regions})
+        self.assertEqual(self.world.fill_slot_data()["sanity_regions"], ["Great Plateau", "Hateno"])
+
+    def test_universal_tracker_finds_the_same_chests(self) -> None:
+        passed = BotwWorld.interpret_slot_data(self.world.fill_slot_data())
+        again = generate({}, passthrough=passed, seed=7)
+        names = {loc.name for loc in again.get_locations(1) if loc.name in self.world.location_name_groups["Chests"]}
+        self.assertEqual(names, {row["name"] for row in self.world.chests})
+
+    def test_every_region_by_default(self) -> None:
+        self.assertEqual(len(generate({"chest_sanity": "check_only"}).worlds[1].chests), len(CHESTS))
+
+    def test_at_least_one_region(self) -> None:
+        with self.assertRaises(OptionError):
+            generate({"korok_sanity": True, "sanity_regions": []})
+
+
+class TestChestAreas(BotwTestBase):
+    options = {"chest_sanity": "ap_items", "chest_areas": ["Towns", "Hyrule Castle"]}
+
+    def test_only_the_chests_of_those_places_are_locations(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertEqual(names & self.world.location_name_groups["Chests"],
+                         {row["name"] for row in CHESTS if row["area"] in {"Towns", "Hyrule Castle"}})
+        self.assertEqual(len(self.world.chests), 33 + 69)
+        self.assertIn("Gerudo Town - Buried Chest 5", {row["name"] for row in self.world.chests})
+        self.assertIn("Hyrule Castle Moat - Stone Chest 6", {row["name"] for row in self.world.chests})
+        self.assertEqual(self.world.fill_slot_data()["chest_areas"], ["Hyrule Castle", "Towns"])
+
+    def test_the_kinds_of_places(self) -> None:
+        self.assertEqual(Counter(row["area"] for row in CHESTS),
+                         {"Overworld": 1078, "Towns": 33, "Hyrule Castle": 69, "Shrines": 174, "Divine Beasts": 35})
+        self.assertEqual({row["area"] for row in MASTER_CHESTS}, {"Overworld"})
+
+    def test_with_the_regions(self) -> None:
+        world = generate({"chest_sanity": "check_only", "chest_areas": ["Shrines"],
+                          "sanity_regions": ["Great Plateau"]}).worlds[1]
+        self.assertEqual(len(world.chests), sum(1 for row in CHESTS
+                                                if row["area"] == "Shrines" and row["region"] == "Great Plateau"))
+
+    def test_some_chest(self) -> None:
+        with self.assertRaises(OptionError):
+            generate({"chest_sanity": "check_only", "chest_areas": []})
+        # No town on the Great Plateau.
+        with self.assertRaises(OptionError):
+            generate({"chest_sanity": "check_only", "chest_areas": ["Towns"], "sanity_regions": ["Great Plateau"]})
+
+    def test_shrine_chest_items_needs_the_shrines(self) -> None:
+        with self.assertRaises(OptionError):
+            generate({"chest_sanity": "ap_items", "shrine_chest_items": True, "chest_areas": ["Overworld"]})
 
 
 class TestKorokLocalFiller(BotwTestBase):

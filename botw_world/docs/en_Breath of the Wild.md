@@ -57,6 +57,17 @@ The Koroks are many: by default, 95 % of those that are locations hold filler of
 `korok_progression`, the others may hold items needed to finish a game, and the logic asks what each
 Korok's puzzle takes (bombs, Magnesis, the Gerudo Set in Gerudo Town).
 
+`sanity_regions` keeps the chests and the Koroks of some regions only (every region by default): those of
+the others keep their contents and send nothing. A shrine's or a Divine Beast's chests are in the region of
+its entrance, Hyrule Castle's in Central; `korok_count` Koroks are drawn among these regions' (all of them,
+if they have fewer).
+
+`chest_areas` keeps the chests of some kinds of places only (all by default), the others keeping their
+contents: Overworld (the surface, 1,078 chests, but for the towns and the castle), Towns (the eight towns and
+villages, 33), Hyrule Castle (the castle and its moat, 69), Shrines (174) and Divine Beasts (35). A chest is in
+the town or the castle its name gives; the Master Mode chests are all of the Overworld. With `sanity_regions`,
+a chest must be of both.
+
 A quest is checked once it is finished, and still gives its reward, but for the pieces of set items:
 Thunder Magnet's Rubber Helm and Lynel Safari's Zora Greaves, which the Rubber and Zora Sets bring. The
 quests hold nothing needed to finish a game, unless `quest_progression`. A shrine quest asks what its shrine asks. A side quest asks what
@@ -182,6 +193,8 @@ stamina vessels help without being required.
 | | [`korok_count`](#locations) | 100 | How many of the 900 (1 to 900) |
 | | [`korok_local_filler`](#locations) | 95 | Share, in percent, holding filler of your own world (0 to 100) |
 | | [`korok_progression`](#locations) | false | Koroks may hold items needed to finish a game |
+| Chest and Korok Regions | [`sanity_regions`](#locations) | every region | The regions whose chests and Koroks are locations |
+| | [`chest_areas`](#locations) | every kind | The kinds of places whose chests are locations |
 | Quests | [`side_quest_sanity`](#locations) | false | The 73 side quests as locations |
 | | [`shrine_quest_sanity`](#locations) | false | The 42 shrine quests as locations |
 | | [`quest_progression`](#locations) | false | Quests may hold items needed to finish a game |

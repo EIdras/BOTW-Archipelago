@@ -92,6 +92,15 @@ Breath of the Wild:
   # Magnesis, Death Mountain's heat, the Gerudo Set in Gerudo Town). Those behind an ice wall or ivy to burn still
   # hold nothing needed
   korok_progression: false
+  # With chest_sanity or korok_sanity, the regions whose chests and Koroks are locations: those of the other
+  # regions keep their contents and send nothing. A shrine's or a Divine Beast's chests are in the region of its
+  # entrance, Hyrule Castle's in Central. korok_count Koroks are drawn among these regions' (all, if fewer)
+  sanity_regions: [Akkala, Central, Dueling Peaks, Eldin, Faron, Gerudo, Great Plateau, Hateno, Hebra, Lake,
+                   Lanayru, Ridgeland, Tabantha, Wasteland, Woodland]
+  # With chest_sanity, the kinds of places whose chests are locations: Overworld (the surface, 1,078 chests, but
+  # for the towns and the castle), Towns (33), Hyrule Castle (the castle and its moat, 69), Shrines (174), Divine
+  # Beasts (35). The Master Mode chests are all of the Overworld. A chest must also be of sanity_regions
+  chest_areas: [Overworld, Towns, Hyrule Castle, Shrines, Divine Beasts]
   # Whether the 73 side quests are locations: finishing one sends its item, and the quest still gives its reward
   # (but Thunder Magnet's Rubber Helm and Lynel Safari's Zora Greaves: their sets are items). Left out: Slated for
   # Upgrades, A Gift from the Monks, The Statue's Bargain and the EX quests. Unless quest_progression, they hold nothing

@@ -83,8 +83,12 @@ def expected_placements(slot_data: dict, slot_file: bool = False) -> int:
     # had stall_shop_items on each stall.
     stalls = (int(slot_data["stall_items"]) if "stall_items" in slot_data
               else len(stall_catalog.MERCHANTS) * int(slot_data.get("stall_shop_items", 0)))
-    chests = (len(_CHESTS) + (len(_MASTER_CHESTS) if slot_data.get("master_mode") else 0)
-              if slot_data.get("chest_sanity") else 0)
+    # sanity_regions and chest_areas: the chests of those regions and kinds of places only (all of
+    # them before the options).
+    regions, areas = slot_data.get("sanity_regions"), slot_data.get("chest_areas")
+    chests = sum(1 for row in [*_CHESTS, *(_MASTER_CHESTS if slot_data.get("master_mode") else ())]
+                 if (regions is None or row["region"] in regions) and (areas is None or row["area"] in areas)) \
+        if slot_data.get("chest_sanity") else 0
     koroks = len(slot_data.get("korok_locations", ())) if slot_data.get("korok_sanity") else 0
     quests = sum(1 for kind in _QUEST_KINDS if slot_data.get(f"{kind.lower()}_quest_sanity"))
     # spirit_orbs on statue_checks (2): the statues' offerings.
