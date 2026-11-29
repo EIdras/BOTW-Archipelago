@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .backend import DeliveryCommand, DeliveryCoordinator, DeliveryStatus
 from .compatibility import CLIENT_SCHEMAS
+from .items import TRIFORCE_PIECE
 from .game import BotwGame, GameNotReady, game_starting
 from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, SCHEMA_LOCATION_COUNTS,
                         load_targets, tower_activation_flag)
@@ -1545,7 +1546,7 @@ class BotwClientRuntime:
 
     def _goal_reached(self) -> bool:
         """The seed's goal (botw_world/options.py): Ganon defeated, the four
-        Divine Beasts freed, or the goal's shrines cleared."""
+        Divine Beasts freed, the goal's shrines cleared, or its Triforce Pieces received."""
         slot_data = getattr(self.ap, "slot_data", None) or {}
         if "goal" in slot_data:                     # client schema 5
             goal, known = int(slot_data["goal"]), self._known_checks()
@@ -1554,9 +1555,16 @@ class BotwClientRuntime:
             if goal == 2:
                 return (sum(bool(n and n.endswith(" Shrine")) for n in known)
                         >= int(slot_data.get("goal_shrines", 60)))
+            if goal == 3:
+                return self._triforce_pieces() >= int(slot_data.get("goal_triforce_pieces", 1))
         ganon = (self.state.get("goal_observed")
                  or GOAL_LOCATION in self.state["pending_checks"])
         return bool(ganon) and all(have >= need for _w, have, need in self._sanctum_requirements())
+
+    def _triforce_pieces(self) -> int:
+        """The Triforce Pieces received: only their number counts, nothing is given in game."""
+        return sum(self.ap.item_name(item) == TRIFORCE_PIECE
+                   for item in (getattr(self.ap, "received_items", None) or {}).values())
 
     def _sanctum_requirements(self) -> list[tuple[str, int, int]]:
         """What the seed asks before Ganon's sanctum opens, met or not: (what,
@@ -1586,6 +1594,9 @@ class BotwClientRuntime:
             out.append(("runes", len(received & set(RUNE_NAMES)), len(RUNE_NAMES)))
         if sword:
             out.append(("Master Sword", int("Master Sword" in received), 1))
+        pieces = int(slot_data.get("sanctum_triforce_pieces", 0))
+        if pieces:
+            out.append(("Triforce Pieces", self._triforce_pieces(), pieces))
         return out
 
     async def _close_pedestal(self):

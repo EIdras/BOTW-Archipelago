@@ -8,7 +8,7 @@ from worlds.AutoWorld import call_all
 from . import BotwTestBase
 from .. import BotwWorld
 from .test_tracker import generate
-from ..catalog import (ALL_SHRINES, BOSS_ID_BASE, BOSSES, CHEST_ID_BASE, CHESTS, EXTRA_FILLER, FILLER, ITEMS,
+from ..catalog import (ALL_SHRINES, BOSS_ID_BASE, BOSSES, CHEST_ID_BASE, CHESTS, EXTRA_FILLER, FILLER, GOAL_LOCATION, ITEMS,
                        KOROK_ID_BASE, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS, QUEST_ID_BASE, QUESTS, RUNES, TRAPS, WEAPONS,
                        map_keys, requirements)
 
@@ -402,6 +402,52 @@ class TestSanityRegions(BotwTestBase):
     def test_at_least_one_region(self) -> None:
         with self.assertRaises(OptionError):
             generate({"korok_sanity": True, "sanity_regions": []})
+
+
+class TestTriforceGoal(BotwTestBase):
+    options = {"goal": "triforce"}
+
+    def collect_pieces(self, count: int) -> None:
+        """(collect_by_name collects every piece of the pool at once.)"""
+        for _ in range(count):
+            self.collect(self.world.create_item("Triforce Piece"))
+
+    def test_the_default_asks_15_of_22_pieces(self) -> None:
+        pieces = [item for item in self.multiworld.itempool if item.name == "Triforce Piece"]
+        self.assertEqual(len(pieces), 22)
+        self.assertTrue(all(item.classification == ItemClassification.progression_skip_balancing for item in pieces))
+        slot = self.world.fill_slot_data()
+        self.assertEqual((slot["goal_triforce_pieces"], slot["client_schema"]), (15, 23))
+
+    def test_the_goal_is_the_pieces(self) -> None:
+        state = self.multiworld.state
+        self.collect_pieces(14)
+        self.assertFalse(self.multiworld.completion_condition[self.player](state))
+        self.collect_pieces(1)
+        self.assertTrue(self.multiworld.completion_condition[self.player](state))
+
+
+class TestTriforceSanctum(BotwTestBase):
+    options = {"chest_sanity": "ap_items", "chest_progression": True, "sanctum_triforce_pieces": 100,
+               "sanctum_divine_beasts": 4, "triforce_pieces_extra": 20}
+
+    def test_the_sanctum_asks_them_too(self) -> None:
+        self.assertEqual(sum(item.name == "Triforce Piece" for item in self.multiworld.itempool), 120)
+        ganon = self.multiworld.get_location(GOAL_LOCATION, self.player)
+        self.collect_all_but(["Triforce Piece"])
+        TestTriforceGoal.collect_pieces(self, 99)
+        self.assertFalse(ganon.can_reach(self.multiworld.state))
+        TestTriforceGoal.collect_pieces(self, 1)
+        self.assertTrue(ganon.can_reach(self.multiworld.state))
+
+    def test_no_piece_unless_asked(self) -> None:
+        world = generate({}).worlds[1]
+        self.assertEqual(world.triforce_pieces(), 0)
+        self.assertEqual(world.fill_slot_data()["client_schema"], 12)
+
+    def test_too_many_for_the_locations(self) -> None:
+        with self.assertRaises(OptionError):
+            generate({"sanctum_triforce_pieces": 100})
 
 
 class TestChestAreas(BotwTestBase):

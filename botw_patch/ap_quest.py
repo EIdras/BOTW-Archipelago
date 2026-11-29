@@ -102,6 +102,8 @@ def sanctum(data: dict) -> str | None:
         count = int(data.get(key, 0))
         if count:
             have.append(what.format(count) + ("s" if count > 1 else ""))
+    pieces = int(data.get("sanctum_triforce_pieces", 0))
+    hold += [f"{pieces} Triforce Piece" + ("s" if pieces > 1 else "")] if pieces else []
     hold += [name for key, name in (("sanctum_master_sword", "the Master Sword"),
                                     ("sanctum_runes", "the four runes")) if data.get(key)]
     if not have and not hold:
@@ -127,6 +129,9 @@ def goal(data: dict) -> str:
                 else f"Free {beasts} of the Divine Beasts.")
     if kind == 2:
         return f"Complete {shrines} shrine{'s' if int(shrines) != 1 else ''}."
+    if kind == 3:
+        pieces = int(data.get("goal_triforce_pieces", 1))
+        return f"Gather {pieces} Triforce Piece{'s' if pieces != 1 else ''}."
     raise ValueError(f"unknown goal: {kind}")
 
 

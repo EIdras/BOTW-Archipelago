@@ -14,6 +14,7 @@ from Options import OptionError
 from rule_builder.rules import And, CanReachRegion, Has, HasAll, HasAny, HasFromList, Or, Rule, True_
 
 from .catalog import (BOSSES, CHESTS, EXTRA_FILLER, FILLER, GAME, GENTLE_REGIONS, GOAL_LOCATION, INNER_REGIONS, ITEMS, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS,
+                      TRIFORCE_PIECE,
                       NEIGHBOURS,
                       OFFERINGS, OPEN_BORDERS, ORBS_PER_TRADE, QUESTS, SIDE_QUEST_ITEMS, TRAPS, TRAVEL_SHRINES, TRAVEL_TERMINALS, WEAPON_LEVELS, WORLD_VERSION, categories,
                       map_keys, requirements)
@@ -134,7 +135,8 @@ class BotwWorld(World):
     # (interpret_slot_data, generate_early).
     ut_can_gen_without_yaml = True
     # The options that shape the world, given back by the slot data.
-    SLOT_OPTIONS = ("goal", "goal_shrines", "sanctum_divine_beasts", "sanctum_shrines",
+    SLOT_OPTIONS = ("goal", "goal_shrines", "goal_triforce_pieces", "sanctum_triforce_pieces",
+                    "sanctum_divine_beasts", "sanctum_shrines",
                     "sanctum_master_sword", "sanctum_runes", "beedle_shop_items", "stall_items", "tower_maps",
                     "towers_need_maps", "region_lock", "map_travel_points", "bike_anywhere",
                     "cutscene_skip", "spirit_orbs", "statue_offerings", "chest_sanity", "shrine_chest_items", "korok_sanity", "korok_count",
@@ -302,6 +304,13 @@ class BotwWorld(World):
         goal = self.multiworld.get_location(GOAL_LOCATION, self.player)
         goal.place_locked_item(BotwItem("Victory", ItemClassification.progression, None, self.player))
 
+    def triforce_pieces(self) -> int:
+        """The Triforce Pieces of the pool: the most the triforce goal or the sanctum asks,
+        and triforce_pieces_extra percent more; none when neither asks."""
+        asked = max(self.options.goal_triforce_pieces.value if self.options.goal == self.options.goal.option_triforce
+                    else 0, self.options.sanctum_triforce_pieces.value)
+        return asked + asked * self.options.triforce_pieces_extra.value // 100
+
     def in_sanity(self, row: dict) -> bool:
         """Whether a chest is of sanity_regions and chest_areas."""
         return row["region"] in self.options.sanity_regions.value and row["area"] in self.options.chest_areas.value
@@ -384,6 +393,8 @@ class BotwWorld(World):
             parts.append(HasFromList(*beasts, count=options.sanctum_divine_beasts.value))
         if options.sanctum_shrines.value:
             parts.append(HasFromList(*shrines, count=options.sanctum_shrines.value))
+        if options.sanctum_triforce_pieces.value:
+            parts.append(Has(TRIFORCE_PIECE, options.sanctum_triforce_pieces.value))
         self.set_rule(ganon, And(*parts) if len(parts) > 1 else parts[0])
         if options.weapon_order != WeaponOrder.option_anywhere:
             # The strongest weapon is never among the first: no location of this world's Great Plateau
@@ -396,6 +407,8 @@ class BotwWorld(World):
             done = HasAll(*beasts)
         elif options.goal == options.goal.option_shrines:
             done = HasFromList(*shrines, count=options.goal_shrines.value)
+        elif options.goal == options.goal.option_triforce:
+            done = Has(TRIFORCE_PIECE, options.goal_triforce_pieces.value)
         else:
             done = Has("Victory")
         self.set_completion_rule(done)
@@ -410,6 +423,9 @@ class BotwWorld(World):
         needed = (name == "Master Sword" and self.options.sanctum_master_sword
                   or name in SIDE_QUEST_ITEMS and self.options.side_quest_sanity
                   or name in MAPS.values() and self.options.tower_maps == TowerMaps.option_region_keys)
+        if name == TRIFORCE_PIECE:
+            # Many, and only their number counts.
+            return BotwItem(name, ItemClassification.progression_skip_balancing, row["id"], self.player)
         if name == "Spirit Orb" and self.options.spirit_orbs != SpiritOrbs.option_containers:
             # Many, and only their number counts.
             return BotwItem(name, ItemClassification.progression_skip_balancing, row["id"], self.player)
@@ -472,11 +488,21 @@ class BotwWorld(World):
             counts["Spirit Orb"] = ORBS_PER_TRADE * len(self.offerings)
         pool = [self.create_item(name) for name, count in counts.items() for _ in range(count)]
         pool += [self.create_item(name) for name in self.maps()]
+        pool += [self.create_item(TRIFORCE_PIECE) for _ in range(self.triforce_pieces())]
         # Main.py applies start_inventory_from_pool centrally after create_items.
         capacity = len(self.multiworld.get_unfilled_locations(self.player))
         # The locations that hold neither progression nor useful items: a Korok, a chest, a quest.
         excluded = sum(1 for loc in self.multiworld.get_unfilled_locations(self.player)
                        if loc.progress_type == LocationProgressType.EXCLUDED)
+        if self.triforce_pieces() and not self.regenerated:
+            # Progression, which no excluded location holds.
+            short = max(len(pool) - capacity,
+                        sum(1 for item in pool if item.advancement or item.useful) - (capacity - excluded))
+            if short > 0:
+                raise OptionError(f"{self.player_name}: {self.triforce_pieces()} Triforce Pieces need {short} more "
+                                  "locations that may hold progression: lower the pieces asked or "
+                                  "triforce_pieces_extra, or turn on chest_progression, korok_progression, "
+                                  "quest_progression or boss_progression")
         if self.options.spirit_orbs == SpiritOrbs.option_statue_checks and not self.regenerated:
             # Every orb is progression, which no excluded location holds.
             short = max(len(pool) - capacity,
@@ -648,6 +674,8 @@ class BotwWorld(World):
         # 19: bonus_items; 20: extra_filler; 21: the elemental traps, which one of 20 cannot play.
         # 22: master_mode, the Master Mode chests as locations, which one of 21 neither sees opened
         #     nor refuses in a Normal mode save.
+        # 23: the Triforce Pieces (the triforce goal, or the sanctum asks for them), which one of 22
+        #     can neither give nor count.
         # World schema 7: the Koroks among the locations; 8: then the quests; 9: then the offerings;
         # 10: then the bosses; 11: then the Master Mode chests.
         # stall_locations: the stalls drawn by the seed, for Universal Tracker.
@@ -656,7 +684,7 @@ class BotwWorld(World):
         # travel_shrines: with map_travel_points, the shrine each map opens and its terminal's flag.
         elemental = self.options.trap_percentage.value and any(
             self.options.trap_weights.value.get(name, 0) for name in ELEMENTAL_TRAPS)
-        client = 22 if self.master_chests else 21 if elemental else 20 if self.options.extra_filler else 19 if self.options.bonus_items \
+        client = 23 if self.triforce_pieces() else 22 if self.master_chests else 21 if elemental else 20 if self.options.extra_filler else 19 if self.options.bonus_items \
             else 18 if self.options.progressive_horse \
             else 17 if self.bosses else 16 if self.offerings \
             else 15 if self.quests else 14 if self.options.korok_sanity else 13 if self.options.chest_sanity \

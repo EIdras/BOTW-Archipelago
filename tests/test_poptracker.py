@@ -286,7 +286,7 @@ class PackTests(unittest.TestCase):
         entry = next(entry for entry in self.json("items/items.json") if entry["name"] == "Spirit Orb")
         self.assertEqual((entry["type"], entry["codes"], entry["max_quantity"]), ("consumable", "spirit_orb", 120))
         self.assertIn(f'[{orb["id"]}] = "spirit_orb"', self.pack.read("scripts/data.lua").decode())
-        self.assertEqual(self.json("layouts/tracker.json")["item_grid"]["rows"][-1][-1], "spirit_orb")
+        self.assertEqual(self.json("layouts/tracker.json")["item_grid"]["rows"][-1][-2], "spirit_orb")
         logic = self.pack.read("scripts/logic.lua").decode()
         self.assertIn('if code == "heart_container" and SLOT_DATA.spirit_orbs == VANILLA_STATUES then', logic)
         # botw_world/options.py: SpiritOrbs.option_vanilla_statues.

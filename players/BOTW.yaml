@@ -6,9 +6,14 @@ description: Breath of the Wild, Wii U v208 (EUR, USA or JPN) in Cemu.
 Breath of the Wild:
   progression_balancing: 50
   accessibility: full
-  # What finishes your game: ganon, divine_beasts (the four) or shrines (goal_shrines of them)
+  # What finishes your game: ganon, divine_beasts (the four), shrines (goal_shrines of them) or triforce
+  # (goal_triforce_pieces Triforce Pieces received)
   goal: ganon
   goal_shrines: 60
+  goal_triforce_pieces: 15
+  # Triforce Pieces in the pool beyond the most that the goal or sanctum_triforce_pieces asks, in percent; they are
+  # pieces only when one of them asks, and take locations that may hold progression
+  triforce_pieces_extra: 50
   # Hyrule Castle's sanctum, where Ganon waits, stays sealed until all of this is met
   # (0 or false: not asked); the AP journal says what is missing. Presets of the options page:
   #   Easy:   4 Divine Beasts, Master Sword, runes
@@ -18,6 +23,7 @@ Breath of the Wild:
   sanctum_shrines: 0
   sanctum_master_sword: true
   sanctum_runes: true
+  sanctum_triforce_pieces: 0
   # 0 to 2 Archipelago items at each of Beedle's 16 shops
   beedle_shop_items: 2
   # 0 to 28 Archipelago items on the 14 village stalls, at random (2 at most on one stall)

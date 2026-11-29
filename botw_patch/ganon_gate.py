@@ -45,6 +45,9 @@ FIRST = "Event205"
 GAMEDATA = "GameData/gamedata.ssarc"
 OPEN = "APGanonOpen"
 REFUSED = "APGanonRefused"
+# Set by each Triforce Piece received (data/item_map.json): the item's delivery, whose AP window
+# counts the pieces; the client counts them from the items received.
+TRIFORCE = "APTriforcePiece"
 # Before the sanctum's doors, outside the Area; Y a little above the floor.
 OUTSIDE = (-254.0, 300.0, -1000.0)
 FACING = 0.0                    # degrees: away from the doors (the fight's own warp faces -180)
@@ -136,11 +139,13 @@ def transform(raw: bytes) -> tuple[bytes, list[str]]:
 
 
 def add_flags(raw: bytes) -> tuple[bytes, list[str]]:
-    """APGanonOpen (saved bool) and APGanonRefused (volatile bool)."""
+    """APGanonOpen (saved bool), APGanonRefused (volatile bool) and APTriforcePiece (saved bool)."""
     from tools.build_game_data_mod import modify_gamedata_flags
     raw = modify_gamedata_flags(raw, (OPEN,), is_save=True, kind="bool")
     raw = modify_gamedata_flags(raw, (REFUSED,), is_save=False, kind="bool")
-    return raw, [f"register saved bool {OPEN}", f"register volatile bool {REFUSED}"]
+    raw = modify_gamedata_flags(raw, (TRIFORCE,), is_save=True, kind="bool")
+    return raw, [f"register saved bool {OPEN}", f"register volatile bool {REFUSED}",
+                 f"register saved bool {TRIFORCE}"]
 
 
 def generate_texts(files: dict[str, bytes], content) -> tuple[dict[str, bytes], list[dict]]:

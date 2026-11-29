@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:] = [str(ROOT)] + [p for p in sys.path if Path(p).resolve() != ROOT / "tools"]
 
 from botw_client import regions
+from botw_client.compatibility import CLIENT_SCHEMAS
 from botw_client.paths import DATA
 from botw_client.session import session_token
 from tools import build_native_from_source as native
@@ -138,8 +139,7 @@ def _verified_seed(report_path: Path, slot: int, archive: Path | None = None) ->
             or manifest.get("seed") != identity["seed"]
             or manifest.get("slot_name") != report["audit"]["slots"][str(slot)]
             or manifest.get("slot_data", {}).get("world_schema") not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
-            or manifest.get("slot_data", {}).get("client_schema") not in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-                                                                          17, 18, 19, 20, 21, 22)
+            or manifest.get("slot_data", {}).get("client_schema") not in CLIENT_SCHEMAS
             or manifest.get("data_package_checksum", identity["data_package_checksum"])
             != identity["data_package_checksum"]):
         raise ValueError("AP slot manifest identity/schema mismatch")

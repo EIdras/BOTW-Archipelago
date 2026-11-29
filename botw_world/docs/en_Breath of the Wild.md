@@ -136,8 +136,15 @@ The `goal` option says what finishes your game:
 | `ganon` (default) | Calamity Ganon is defeated |
 | `divine_beasts` | the four Divine Beasts are freed |
 | `shrines` | `goal_shrines` shrines are cleared (1 to 120, default 60) |
+| `triforce` | `goal_triforce_pieces` Triforce Pieces are received (1 to 300, default 15) |
 
 Whatever the goal, Ganon's sanctum stays [sealed](#the-sealed-sanctum) until its own requirements are met.
+
+Triforce Pieces are items of the pool only when the `triforce` goal or `sanctum_triforce_pieces` asks for them: the
+most that either asks, and `triforce_pieces_extra` percent more (0 to 100, default 50: 22 pieces for 15). Nothing is
+given in game: a window counts them ("37 of 100"). They take the place of filler, in locations that may hold items
+needed to finish a game: a seed with too few of them is refused, and says which options give more (chests or
+Koroks with their progression, quests, bosses).
 
 ## Logic
 
@@ -169,10 +176,12 @@ stamina vessels help without being required.
 | Group | Option | Default | In short |
 |---|---|---|---|
 | Goal | [`goal`, `goal_shrines`](#goal) | `ganon`, 60 | What finishes your game |
+| | [`goal_triforce_pieces`, `triforce_pieces_extra`](#goal) | 15, 50 | Triforce Pieces asked, and more in the pool (%) |
 | Sanctum | [`sanctum_divine_beasts`](#the-sealed-sanctum) | 2 | Divine Beasts freed before Ganon (0 to 4) |
 | | [`sanctum_shrines`](#the-sealed-sanctum) | 0 | Shrines cleared before Ganon (0 to 120) |
 | | [`sanctum_master_sword`](#the-sealed-sanctum) | true | The Master Sword before Ganon |
 | | [`sanctum_runes`](#the-sealed-sanctum) | true | The four runes before Ganon |
+| | [`sanctum_triforce_pieces`](#goal) | 0 | Triforce Pieces received before Ganon (0 to 300) |
 | Shops | [`beedle_shop_items`](#shops-and-stalls) | 0 | Archipelago items at each of Beedle's 16 shops (0 to 2) |
 | | [`stall_items`](#shops-and-stalls) | 0 | Archipelago items on the village stalls (0 to 28) |
 | Weapons | [`weapon_order`](#weapon-order) | `smoothed` | Weaker weapons first, stronger later |

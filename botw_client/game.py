@@ -8,7 +8,7 @@ import time
 import textwrap
 import zlib
 
-from .items import load_item_map, stage_delivery
+from .items import PACK_FLAGS, load_item_map, stage_delivery
 from .locations import (TOWER_TERMINALS, LocationTracker, alternate_targets, known_hashes,
                         load_targets, tower_activation_flag)
 from .message_text import window_title
@@ -57,6 +57,8 @@ GANON_FLAGS = {
     "APGanonOpen": (zlib.crc32(b"APGanonOpen"), "bool"),
     "APGanonRefused": (zlib.crc32(b"APGanonRefused"), "bool"),
 }
+# The pack's flags an item sets (APTriforcePiece); a pack built before has none.
+ITEM_FLAGS = {name: (zlib.crc32(name.encode()), "bool") for name in PACK_FLAGS}
 
 
 class GameNotReady(RuntimeError):
@@ -188,6 +190,8 @@ class BotwGame:
             else:
                 fields = []
             for flag, expected_kind in fields:
+                if flag in ITEM_FLAGS and ITEM_FLAGS[flag][0] not in self.live.index[expected_kind]:
+                    continue        # a pack built before it: no seed of it sends that item
                 hash_u32, actual_kind = self._hash(flag)
                 if (actual_kind != expected_kind
                         or hash_u32 not in self.live.index[expected_kind]):
@@ -370,6 +374,8 @@ class BotwGame:
             return CUSTOM_FLAGS[name]
         if name in GANON_FLAGS:
             return GANON_FLAGS[name]
+        if name in ITEM_FLAGS:
+            return ITEM_FLAGS[name]
         if self.flag_by_name is None:
             from .gamedata_table import load
             data = load()

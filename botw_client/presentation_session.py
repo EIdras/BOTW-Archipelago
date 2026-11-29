@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from .presentation import PresentationQueue
 from .presentation_store import PresentationStore
 from .presentation_cemu import CemuPresentationBackend
+from .items import TRIFORCE_PIECE, triforce_line
 from .message_text import clip_units, window_title
 
 # How often a stopped adapter is renewed while the native owner stays held.
@@ -170,6 +171,10 @@ class NativePresentationSession:
             sender, sender_game = ap.sender(item)
             delivery = game.item_map.get(name, {}).get('delivery', {})
             extra = delivery.get('text') if delivery.get('kind') == 'manual_prompt' else None
+            if name == TRIFORCE_PIECE:
+                # The pieces received up to this one, of those asked.
+                extra = triforce_line(sum(ap.item_name(other) == name for at, other in ap.received_items.items()
+                                          if at <= index), getattr(ap, 'slot_data', None) or {})
             lines = [f'From {sender}', f'({sender_game})']
             if extra:
                 lines.extend(extra[i:i+40] for i in range(0, len(extra), 40))

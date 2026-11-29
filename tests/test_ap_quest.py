@@ -46,8 +46,12 @@ class TextTests(unittest.TestCase):
         self.assertEqual(goal({"goal": 2, "goal_shrines": 1}), "Complete 1 shrine.")
         self.assertEqual(goal({"goal_type": 2, "shrines_required": 40}), "Complete 40 shrines.")
         self.assertEqual(goal({"goal_type": 0}), "Defeat Calamity Ganon in Hyrule Castle.")
+        self.assertEqual(goal({"goal": 3, "goal_triforce_pieces": 15}), "Gather 15 Triforce Pieces.")
+        self.assertEqual(goal({"goal": 0, "sanctum_triforce_pieces": 100, "sanctum_master_sword": True}),
+                         "Defeat Calamity Ganon in Hyrule Castle. His sanctum stays sealed until you hold "
+                         "100 Triforce Pieces and the Master Sword.")
         with self.assertRaises(ValueError):
-            goal({"goal": 3})
+            goal({"goal": 4})
 
     def test_the_text_fits_the_log_whatever_the_seed_asks(self):
         widest = {**MANIFEST, "slot_name": "Bartholomew0123", "slot": 16,

@@ -63,6 +63,8 @@ CLIMATES = {
     "heat": (("Flamebreaker Set",),),                   # Death Mountain's burning zone
 }
 GOAL_LOCATION = "Defeat Calamity Ganon"
+# The triforce goal's and the sanctum's item, as many as triforce_pieces_extra says.
+TRIFORCE_PIECE = "Triforce Piece"
 # The weapons of the filler: a group by its weight, then one of its weapons.
 # Its level orders the weapons through the game (the weapon_order option):
 # 1 first, 5 last; 0, the jokes, stay wherever the fill put them.

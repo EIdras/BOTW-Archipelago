@@ -593,6 +593,12 @@ def items(cat, icons: dict[str, bytes] | None = None) -> tuple[list, dict, dict]
     image("images/items/spirit_orb.png", "spirit_orb", "ORB", LIFE)
     entries.append({"name": orb["name"], "type": "consumable", "img": "images/items/spirit_orb.png",
                     "codes": "spirit_orb", "min_quantity": 0, "max_quantity": SPIRIT_ORBS})
+    # The Triforce Pieces received: what the triforce goal and the sanctum count.
+    piece = rows["Triforce Piece"]
+    ids[piece["id"]] = code(piece["name"])
+    image("images/items/triforce_piece.png", "triforce_piece", "TRI", EVENT)
+    entries.append({"name": piece["name"], "type": "consumable", "img": "images/items/triforce_piece.png",
+                    "codes": "triforce_piece", "min_quantity": 0, "max_quantity": 600})
     # Toggled by the auto-tracker so that the rules are evaluated again.
     images["images/items/seed_loaded.png"] = icon("AP", EVENT)
     entries.append({"name": "Seed loaded", "type": "toggle",
@@ -1168,7 +1174,7 @@ def data_lua(cat, item_ids: dict, sections: dict, requirements: dict, maps: dict
 
 def layouts(cat, drawn: poptracker_regions.Drawn | None = None) -> dict:
     grid = [[code(name) for name, _label, _colour in row] for row in ROWS]
-    grid.append([code(name) for name, _ in BEAST_ROW] + ["shrines_cleared", "spirit_orb"])
+    grid.append([code(name) for name, _ in BEAST_ROW] + ["shrines_cleared", "spirit_orb", "triforce_piece"])
     tiles = [[f"{code(region)}_tile" if region == START_REGION else f"{code(cat.MAPS[region])}_tile"
               for region in row] for row in REGION_PANEL]
     width, height = poptracker_regions.TILE

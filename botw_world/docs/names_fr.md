@@ -530,3 +530,4 @@ Archipelago affiche les noms anglais du jeu. Voici leurs équivalents dans le je
 | Hearty Mushroom Skewer | Brochette de champis max |
 | Mighty Simmered Fruit | Chutney de fruits robusto |
 | 20 Bomb Arrows | 20 flèches explosives |
+| Triforce Piece | Fragment de Triforce |

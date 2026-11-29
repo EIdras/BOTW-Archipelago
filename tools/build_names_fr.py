@@ -34,7 +34,8 @@ OWN_ITEMS = {"Weapon Shatter": "Arme brisée (piège)", "Rupoor": "Rubis maudit 
              "Freeze": "Gel (piège)", "Fire": "Feu (piège)", "Lightning Strike": "Foudre (piège)",
              "Weapon Pouch Upgrade": "Emplacement d'arme en plus (Noïa)",
              "Bow Pouch Upgrade": "Emplacement d'arc en plus (Noïa)",
-             "Shield Pouch Upgrade": "Emplacement de bouclier en plus (Noïa)"}
+             "Shield Pouch Upgrade": "Emplacement de bouclier en plus (Noïa)",
+             "Triforce Piece": "Fragment de Triforce"}
 # Purah's upgrades: the upgraded rune, as the game names it.
 UPGRADES = {"Sheikah Sensor": "Obj_SheikSensorLv2", "Remote Bomb": "Obj_RemoteBombLv2",
             "Stasis": "Obj_StopTimerLv2"}

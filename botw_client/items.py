@@ -16,6 +16,20 @@ POWER_UP_LINES = {0: "DemoMsg/Demo032_0:Demo032_0_Text020",
                   2: "DemoMsg/Demo032_0:Demo032_0_Text019"}
 
 
+# The bool flags the pack adds that an item sets (botw_patch/ganon_gate.py): absent from
+# the game's GameData table, and from a pack built before them.
+PACK_FLAGS = ("APTriforcePiece",)
+TRIFORCE_PIECE = "Triforce Piece"
+
+
+def triforce_line(count: int, slot_data: dict) -> str | None:
+    """The window's count of a Triforce Piece: "37 of 100", of the most the
+    goal or the sanctum asks."""
+    asked = max(int(slot_data.get("goal_triforce_pieces", 0)) if int(slot_data.get("goal", 0)) == 3 else 0,
+                int(slot_data.get("sanctum_triforce_pieces", 0)))
+    return f"{count} of {asked}" if asked else None
+
+
 class ItemMapError(RuntimeError):
     pass
 
@@ -61,7 +75,7 @@ def validate_item_map(items_path: Path = ITEMS_JSON,
                "native_trap", "arrows", "cook", "pouch_slot", "horse", "map", "sensor"}
     from .gamedata_table import load
     gamedata = load()
-    flag_types = {flag_name: kind for kind, flag_name in gamedata.values()}
+    flag_types = {flag_name: kind for kind, flag_name in gamedata.values()} | dict.fromkeys(PACK_FLAGS, "bool")
     for name, entry, delivery in _deliveries(mapping):
         kind = delivery.get("kind")
         if kind not in allowed:

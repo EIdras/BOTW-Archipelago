@@ -1896,5 +1896,13 @@
     "filler": true,
     "count": 0,
     "id": 246
+  },
+  {
+    "name": "Triforce Piece",
+    "category": [
+      "Triforce"
+    ],
+    "count": 0,
+    "id": 247
   }
 ]

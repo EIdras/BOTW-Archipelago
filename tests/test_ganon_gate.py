@@ -162,6 +162,18 @@ class ClientGateTests(unittest.IsolatedAsyncioTestCase):
         ganon.state["goal_observed"] = True
         self.assertTrue(ganon._goal_reached())
 
+    def test_the_triforce_pieces_are_counted_from_the_items_received(self):
+        game = _Game()
+        goal = {"goal": 3, "goal_triforce_pieces": 3}
+        self.assertFalse(self.runtime(game, goal, received=["Triforce Piece"] * 2 + ["Cryonis"])._goal_reached())
+        self.assertTrue(self.runtime(game, goal, received=["Triforce Piece"] * 3)._goal_reached())
+        sanctum = self.runtime(game, {"goal": 0, "sanctum_triforce_pieces": 100}, received=["Triforce Piece"] * 37)
+        self.assertEqual(sanctum._sanctum_requirements(), [("Triforce Pieces", 37, 100)])
+        from botw_client.items import triforce_line
+        self.assertEqual(triforce_line(37, {"goal": 0, "sanctum_triforce_pieces": 100}), "37 of 100")
+        self.assertEqual(triforce_line(4, {"goal": 3, "goal_triforce_pieces": 15, "sanctum_triforce_pieces": 10}),
+                         "4 of 15")
+
     async def test_a_pack_without_the_gate_is_left_alone(self):
         game = _Game()
         game.ganon_gate = lambda: None

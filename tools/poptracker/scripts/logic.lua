@@ -213,6 +213,9 @@ function botw_ganon()
     if beasts < (tonumber(SLOT_DATA.sanctum_divine_beasts) or 0) then
         return false
     end
+    if Tracker:ProviderCountForCode("triforce_piece") < (tonumber(SLOT_DATA.sanctum_triforce_pieces) or 0) then
+        return false
+    end
     return Tracker:ProviderCountForCode("shrines_cleared") >= (tonumber(SLOT_DATA.sanctum_shrines) or 0)
 end
 

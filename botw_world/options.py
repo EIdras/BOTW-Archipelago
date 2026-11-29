@@ -14,11 +14,13 @@ class Goal(Choice):
     """What finishes your game.
     ganon: defeat Calamity Ganon, in Hyrule Castle's sanctum (see the Sanctum options).
     divine_beasts: free the four Divine Beasts.
-    shrines: clear the number of shrines of Goal Shrines."""
+    shrines: clear the number of shrines of Goal Shrines.
+    triforce: receive the number of Triforce Pieces of Goal Triforce Pieces."""
     display_name = "Goal"
     option_ganon = 0
     option_divine_beasts = 1
     option_shrines = 2
+    option_triforce = 3
     default = 0
 
 
@@ -28,6 +30,25 @@ class GoalShrines(Range):
     range_start = 1
     range_end = 120
     default = 60
+
+
+class GoalTriforcePieces(Range):
+    """The Triforce Pieces to receive, with the triforce goal."""
+    display_name = "Goal Triforce Pieces"
+    range_start = 1
+    range_end = 300
+    default = 15
+
+
+class TriforcePiecesExtra(Range):
+    """Triforce Pieces in the item pool beyond the most that Goal Triforce Pieces
+    or Sanctum: Triforce Pieces asks, in percent of it (50: 30 pieces for 20
+    asked; rounded down). The pieces take the place of filler, in locations that may hold
+    items needed to finish a game."""
+    display_name = "Triforce Pieces Extra"
+    range_start = 0
+    range_end = 100
+    default = 50
 
 
 class SanctumDivineBeasts(Range):
@@ -59,6 +80,15 @@ class SanctumRunes(Toggle):
     Cryonis) are received."""
     display_name = "Sanctum: Runes"
     default = 1
+
+
+class SanctumTriforcePieces(Range):
+    """The sanctum stays sealed until this many Triforce Pieces are received
+    (see Triforce Pieces Extra). 0: not asked."""
+    display_name = "Sanctum: Triforce Pieces"
+    range_start = 0
+    range_end = 300
+    default = 0
 
 
 class BeedleShopItems(Range):
@@ -465,10 +495,13 @@ class BotwOptions(PerGameCommonOptions):
     start_inventory_from_pool: StartInventoryPool
     goal: Goal
     goal_shrines: GoalShrines
+    goal_triforce_pieces: GoalTriforcePieces
+    triforce_pieces_extra: TriforcePiecesExtra
     sanctum_divine_beasts: SanctumDivineBeasts
     sanctum_shrines: SanctumShrines
     sanctum_master_sword: SanctumMasterSword
     sanctum_runes: SanctumRunes
+    sanctum_triforce_pieces: SanctumTriforcePieces
     beedle_shop_items: BeedleShopItems
     stall_items: StallItems
     death_link: DeathLink
@@ -505,9 +538,9 @@ class BotwOptions(PerGameCommonOptions):
 
 
 OPTION_GROUPS = [
-    OptionGroup("Goal", [Goal, GoalShrines]),
+    OptionGroup("Goal", [Goal, GoalShrines, GoalTriforcePieces, TriforcePiecesExtra]),
     OptionGroup("Hyrule Castle's Sanctum",
-                [SanctumDivineBeasts, SanctumShrines, SanctumMasterSword, SanctumRunes]),
+                [SanctumDivineBeasts, SanctumShrines, SanctumMasterSword, SanctumRunes, SanctumTriforcePieces]),
     OptionGroup("Shops", [BeedleShopItems, StallItems]),
     OptionGroup("Weapons", [WeaponOrder]),
     OptionGroup("Maps", [TowerMaps, EarlyMap, TowersNeedMaps, RegionLock, MapTravelPoints]),
