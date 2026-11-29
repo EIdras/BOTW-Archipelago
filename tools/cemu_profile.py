@@ -143,17 +143,7 @@ def create(executable: Path, install: CemuInstall | None = None, target: Path = 
     for name in ("controllerProfiles",):
         if (user_data / name).exists():
             shutil.copytree(user_data / name, portable / name)
-    # Keep graphics and input preferences, but never let this configuration
-    # point back to the installation's saves, nor load its graphic packs.
-    settings = ET.parse(user_data / "settings.xml")
-    config = settings.getroot()
-    if config.find("mlc_path") is None:
-        ET.SubElement(config, "mlc_path")
-    config.find("mlc_path").text = (portable / "mlc01").as_posix()
-    packs = config.find("GraphicPack")
-    if packs is not None:
-        packs.clear()
-    settings.write(portable / "settings.xml", encoding="utf-8", xml_declaration=True)
+    write_settings(isolated_settings(user_data, portable), portable / "settings.xml")
     saves = mlc / "usr/save/00050000" / install.region.title
     manifest = {"schema": 1, "source_cemu": str(executable.resolve()),
                 "source_user_data": str(user_data.resolve()), "game": str(install.game),
@@ -167,6 +157,45 @@ def create(executable: Path, install: CemuInstall | None = None, target: Path = 
         print("Your Cemu has no controller set up for player 1: when the game starts, set it in Cemu's "
               "Options > Input settings (the profile keeps it).")
     return target
+
+
+def isolated_settings(user_data: Path, portable: Path) -> ET.ElementTree:
+    """The installation's settings, keeping graphics and input preferences, but
+    never pointing back to its saves nor loading its graphic packs."""
+    settings = ET.parse(user_data / "settings.xml")
+    config = settings.getroot()
+    if config.find("mlc_path") is None:
+        ET.SubElement(config, "mlc_path")
+    config.find("mlc_path").text = (portable / "mlc01").as_posix()
+    packs = config.find("GraphicPack")
+    if packs is not None:
+        packs.clear()
+    return settings
+
+
+def profile_settings() -> ET.ElementTree:
+    """The profile's settings; when Cemu left them empty or broken (closed while
+    saving them), made again from the installation's, as the profile was."""
+    try:
+        return ET.parse(PORTABLE / "settings.xml")
+    except (OSError, ET.ParseError):
+        pass
+    print("The profile's Cemu settings are empty or unreadable: copying them again "
+          "from your Cemu.", flush=True)
+    try:
+        return isolated_settings(source_user_data(), PORTABLE)
+    except (OSError, ET.ParseError, KeyError) as error:
+        raise RuntimeError(
+            f"The profile's Cemu settings ({PORTABLE / 'settings.xml'}) are empty or unreadable, "
+            f"and so are your Cemu's ({error}): open your Cemu once, close it, then play again."
+        ) from error
+
+
+def write_settings(settings: ET.ElementTree, path: Path) -> None:
+    """Written beside, then put in place: a stop in between leaves the old file."""
+    partial = path.with_name(path.name + ".partial")
+    settings.write(partial, encoding="utf-8", xml_declaration=True)
+    os.replace(partial, path)
 
 
 def _title_copies(install: CemuInstall) -> dict[Path, str]:
@@ -353,8 +382,10 @@ def prepare_play(pack: Path) -> Path:
     manifest = verify_pack(pack)
     if "patch_apInject.asm" not in manifest["native_files"]:
         raise RuntimeError("the pack lacks the base injection")
-    settings = ET.parse(PORTABLE / "settings.xml")
+    settings = profile_settings()
     root = settings.getroot()
+    if root.find("mlc_path") is None:
+        ET.SubElement(root, "mlc_path")
     root.find("mlc_path").text = (PORTABLE / "mlc01").as_posix()
     account = root.find("Account")
     if account is None:
@@ -375,7 +406,7 @@ def prepare_play(pack: Path) -> Path:
     # An installed copy is checked like the pack itself: any change refuses it.
     verify_pack(destination, manifest["seed_binding"])
     ET.SubElement(packs, "Entry", filename=f"graphicPacks/{destination.name}/rules.txt").extend(kept)
-    settings.write(PORTABLE / "settings.xml", encoding="utf-8", xml_declaration=True)
+    write_settings(settings, PORTABLE / "settings.xml")
     return PORTABLE
 
 

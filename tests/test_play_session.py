@@ -83,6 +83,37 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("prune_packs(destination.parent, destination.name)",
                       inspect.getsource(cemu_profile.prepare_play))
 
+    def test_empty_settings_are_made_again_from_the_installation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            portable, user = root / "portable", root / "user"
+            portable.mkdir()
+            user.mkdir()
+            (portable / "settings.xml").write_bytes(b"")
+            (user / "settings.xml").write_text(
+                '<?xml version="1.0"?><content><mlc_path>C:/mlc</mlc_path><fullscreen>true</fullscreen>'
+                '<GraphicPack><Entry filename="graphicPacks/Mod/rules.txt"/></GraphicPack></content>',
+                encoding="utf-8")
+            with patch.object(cemu_profile, "PORTABLE", portable), \
+                    patch.object(cemu_profile, "source_user_data", return_value=user), \
+                    patch("builtins.print"):
+                settings = cemu_profile.profile_settings()
+                cemu_profile.write_settings(settings, portable / "settings.xml")
+            config = cemu_profile.ET.parse(portable / "settings.xml").getroot()
+            self.assertEqual(config.findtext("mlc_path"), (portable / "mlc01").as_posix())
+            self.assertEqual(config.findtext("fullscreen"), "true")
+            self.assertEqual(list(config.find("GraphicPack")), [])
+            self.assertEqual(sorted(p.name for p in portable.iterdir()), ["settings.xml"])
+
+    def test_unreadable_settings_everywhere_say_what_to_do(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "settings.xml").write_bytes(b"")
+            with patch.object(cemu_profile, "PORTABLE", root), \
+                    patch.object(cemu_profile, "source_user_data", return_value=root), \
+                    patch("builtins.print"), self.assertRaisesRegex(RuntimeError, "open your Cemu once"):
+                cemu_profile.profile_settings()
+
     def test_the_session_refuses_a_profile_with_another_pack(self):
         import inspect
         from tools import play_session
