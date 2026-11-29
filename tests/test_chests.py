@@ -97,12 +97,18 @@ class WorldTests(unittest.TestCase):
 
     def test_a_wooden_chest_on_water_takes_cryonis(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
-        floating = {row["name"]: row["requires"] for row in rows if "Cryonis" in row["requires"]}
+        floating = {row["name"]: row["requires"] for row in rows
+                    if "Cryonis" in row["requires"] and row["kind"] == "Wooden"}
         # 64 at their waterline, 12 held under it by a boulder (they float up once it is moved).
         self.assertEqual(len(floating), 76)
         self.assertEqual(floating["River of the Dead - Wooden Chest 1"], ["Cryonis"])
         self.assertEqual(floating["Rodai Lake - Wooden Chest 1"], ["Cryonis", "Magnesis"])
-        self.assertEqual({row["kind"] for row in rows if row["name"] in floating}, {"Wooden"})
+
+    def test_the_platform_over_the_mud_near_oman_au_takes_cryonis(self):
+        rows = {row["name"]: row["requires"] for row in json.loads(
+            (ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))}
+        self.assertEqual(rows["Forest of Spirits - Stone Chest 1"], ["Cryonis"])
+        self.assertEqual(rows["Forest of Spirits - Stone Chest 2"], ["Cryonis"])
 
     def test_the_world_numbers_its_chests_as_the_pack(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))

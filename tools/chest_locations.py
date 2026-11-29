@@ -27,7 +27,8 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
     chests): the location whose check also sends it, by the client;
   * requires: Magnesis for an iron chest (buried, sunk or under an iron block);
     Stasis under a boulder (ROCK), Magnesis under an iron one, linked to the chest or
-    right above it; Cryonis for a wooden chest that floats (FLOAT, tools/terrain.py); what moving the actor an observer watches takes,
+    right above it; Cryonis for a wooden chest that floats (FLOAT, tools/terrain.py); what
+    the map does not show (EXTRA); what moving the actor an observer watches takes,
     when it hides the chest (a ForbidAttention link: MOVED_BY);
     bombs behind a cracked wall or under breakable rocks (BREAKABLE); what the
     saved flag that creates a chest stands for (CREATING_FLAGS: a Divine Beast
@@ -76,6 +77,9 @@ MASTER_KIND = "Master Mode "
 FIELD_AREAS = "Ecosystem/FieldMapArea.sbeco"
 AREA_DATA = "Ecosystem/AreaData.sbyml"
 BURNING = ("EldinClimateLv1", "EldinClimateLv2")
+# What a few chests take that no data of the map shows: Forest of Spirits' two, on a wooden platform
+# over a mud pond near Oman Au, where Link neither swims nor climbs: an ice block from Cryonis.
+EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis",), "MainField_TBox_Field_Stone_3791240011": ("Cryonis",)}
 # Out of reach in every game (The Cutting Room Floor), and Aris Beach's two
 # candidates until the Sensor+ says which one is its unreachable chest.
 INACCESSIBLE = {
@@ -507,6 +511,7 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
             requires.add(STASIS)
         if kind == "Wooden" and floats(terrain, x, y, z):
             requires.add(CRYONIS)
+        requires |= set(EXTRA.get(flag, ()))
         requires |= {item for definition, source in links if definition == "ForbidAttention"
                      for name in watchers(source, into) for item in [moved_by(name)] if item}
         requires |= {item for area, item in GUARDED.items() if inside(objects[area], x, z)}
