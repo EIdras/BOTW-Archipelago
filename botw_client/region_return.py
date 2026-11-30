@@ -4,9 +4,11 @@ Plateau, aimed at the last safe ground he stood on outside the closed regions.
 The plateau's return (measured): at 0x02d16eb8, with
 IsGet_PlayerStole2 at 0 (no paraglider yet) and Link outside a box of .rodata (PLATEAU_BOX), the
 player copies the box's destination (the clifftop of the start) into his safe ground, player
-+0x1d14, then sends him there: an animation, off the bike, a fade. The safe ground is where Link
-last stood, never in the water nor in the air. Here, once that safe ground lies in a closed region
-with Link on it, the destination becomes the last safe ground kept outside, CLEAR metres at least
++0x1d14, then sends him there: an animation, off the bike, a fade, wherever Link is (measured: on
+foot, on the bike, in shallow and deep water, on a wall, and in the air, 1.2 s after the flag:
+the paraglider closes, but Link is sent before he falls far). The safe ground is where Link last
+stood, never in the water nor in the air: the targets come from it, not the trigger (it stays on
+the shore while Link wades in a marsh). Here, once Link is in a closed region, the destination becomes the last safe ground kept outside, CLEAR metres at least
 from every closed region (beyond the border's message), and the flag goes to 0 (the box emptied when Link is in it); both are put
 back as soon as the safe ground holds the target, the return going on by itself. A raw write of
 the flag is volatile (tools/cemu/livegdt.py): the save keeps the paraglider.
@@ -45,7 +47,6 @@ PLATEAU_RETURN = PLATEAU_BOX + 0x10       # read at 0x02d16f3c: the return's des
 VANILLA = bytes.fromhex("c4c80000 c3af0000 44af0000 45160000 c47f6ea2 437d50b6 44e0133b")
 EMPTY_BOX = struct.pack(">f", 1e30)       # as x min: every point lies outside the plateau
 CLIFFTOP = struct.unpack(">3f", VANILLA[16:])    # the game's own destination
-ON_GROUND = 2.5           # metres between Link and his safe ground (1.3 on a stopped bike)
 NEAR = 200.0              # metres: a safe ground farther from Link is a stale read
 CLEAR = WARN + 2.0        # metres at least between the target and every closed region
 KEPT = 0.1                # metres between two safe grounds kept outside
@@ -266,8 +267,9 @@ class RegionReturn:
             ground = None
         self.track(position, ground, closed)
         where = self.areas.region_at(ground[0], ground[2]) if ground else None
-        if (self.phase == "idle" and self.vanilla and closed and where in closed and playing
-                and math.dist(ground, position) < ON_GROUND):
+        inside = self.areas.region_at(position[0], position[2]) if closed and position else None
+        if self.phase == "idle" and self.vanilla and closed and inside in closed and playing:
+            where = inside
             if self.get(PARAGLIDER, "bool") != 1:
                 self.result = "waiting: no paraglider (the game's own return)"
             elif self.lowered or self.aimed or self.read(PLATEAU_BOX, len(VANILLA)) != VANILLA:
@@ -291,12 +293,6 @@ class RegionReturn:
                 why = "cooldown"
             elif not playing:
                 why = "out of play or dead"
-            elif ground is None:
-                why = "safe ground unread"
-            elif self.areas.region_at(ground[0], ground[2]) not in closed:
-                why = "safe ground outside"
-            elif math.dist(ground, position) >= ON_GROUND:
-                why = "Link off his safe ground"
             else:
                 why = self.result or "waiting"
             self.unsent[why] = self.unsent.get(why, 0) + 1

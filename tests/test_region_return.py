@@ -220,12 +220,14 @@ class Guards(unittest.TestCase):
         self.assertEqual("idle", state["phase"])
         self.assertEqual([], game.memory.writes)
 
-    def test_in_the_air_nothing_happens(self):
+    def test_in_the_air_the_return_goes_too(self):
+        # Measured: the game sends Link from the air (the paraglider closes, he is sent first).
         game = Game()
         game.walk(-40, -1)
-        game.memory.put(PLAYER + rr.SAFE_GROUND, struct.pack(">3f", 1.0, 0.0, Z))
-        state = game.back.tick((1.0, 10.0, Z), frozenset({"East"}))
-        self.assertEqual("idle", state["phase"])
+        game.clock.now += 0.1
+        state = game.back.tick((1.0, 30.0, Z), frozenset({"East"}))
+        self.assertEqual("aimed", state["phase"])
+        self.assertLess(game.destination()[0], -rr.CLEAR + 0.5)
 
     def test_no_ground_outside_the_clifftop_only_after_a_while(self):
         game = Game()
@@ -290,16 +292,22 @@ class Guards(unittest.TestCase):
         state = game.stand(100)
         self.assertEqual(0, state["kept"])
 
-    def test_entering_with_a_safe_ground_left_outside_is_told(self):
+    def test_entering_with_the_safe_ground_left_outside_sends_back(self):
+        # Wading in a marsh: the engine keeps its safe ground on the shore (measured in Lake).
+        game = Game()
+        game.walk(-40, -1)
+        game.clock.now += 0.1
+        state = game.back.tick((2.0, 0.0, Z), frozenset({"East"}))
+        self.assertEqual(("aimed", "East"), (state["phase"], state["region"]))
+
+    def test_out_of_play_inside_is_told(self):
         game = Game()
         game.walk(-40, -1)
         for x in (2.0, 4.0, 6.0):
             game.clock.now += 0.1
-            state = game.back.tick((x, 0.0, Z), frozenset({"East"}))
-        self.assertEqual("idle", state["phase"])
+            game.back.tick((x, 0.0, Z), frozenset({"East"}), playing=False)
         state = game.stand(-30)
-        self.assertEqual((1, {"safe ground outside": 3}), state["missed"])
-        self.assertIn("safe ground in West", rr.report(state))
+        self.assertEqual((1, {"out of play or dead": 3}), state["missed"])
 
     def test_an_open_region_is_walked_into(self):
         game = Game()
