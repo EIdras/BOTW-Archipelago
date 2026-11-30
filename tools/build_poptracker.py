@@ -54,7 +54,8 @@ SOURCE_FILES = ("tools/build_poptracker.py", "tools/maptex.py", "tools/uitex.py"
                 "tools/poptracker_regions.py",
                 "tools/map_regions.py", "data/location_positions.json",
                 "tools/poptracker/scripts/init.lua", "tools/poptracker/scripts/logic.lua",
-                "tools/poptracker/scripts/autotracking/archipelago.lua", "tools/poptracker/scripts/uat.lua")
+                "tools/poptracker/scripts/autotracking/archipelago.lua", "tools/poptracker/scripts/uat.lua",
+                "assets/wiiu/Obj_APTriforcePiece.sbitemico")
 
 
 def catalog():
@@ -409,6 +410,22 @@ def stock_icons(content: Path | None) -> dict[str, np.ndarray]:
             found[key] = trimmed(np.frombuffer(bytes(icon.read_rgba()), np.uint8).reshape(icon.height, icon.width, 4))
         except (OSError, ValueError):
             continue
+    return found
+
+
+# The project's own inventory icons (assets/wiiu, the actors it adds), in the pack
+# whatever the player's game.
+PROJECT_ICONS = {"triforce_piece": "Obj_APTriforcePiece"}
+
+
+def project_icons() -> dict[str, np.ndarray]:
+    """{image key: RGBA} of PROJECT_ICONS."""
+    from tools import bitemico
+    found = {}
+    for key, actor in PROJECT_ICONS.items():
+        icon = bitemico.load(ROOT / f"assets/wiiu/{actor}.sbitemico")
+        icon.pitch = 512                    # tiled on 512, whatever its header says (tools/bitemico.py)
+        found[key] = trimmed(np.frombuffer(bytes(icon.read_rgba()), np.uint8).reshape(icon.height, icon.width, 4))
     return found
 
 
@@ -1369,7 +1386,7 @@ def build(content: Path | None, output: Path, icons: Path = ICONS_FOLDER) -> tup
     for path in sorted(STATIC.rglob("*.lua")):
         files[path.relative_to(STATIC).as_posix()] = path.read_bytes()
     update = update_content()
-    found = {**ui_icons(update), **stock_icons(update), **game_icons(icons)}
+    found = {**ui_icons(update), **stock_icons(update), **project_icons(), **game_icons(icons)}
     found.update(horse_coats(found))
     item_entries, images, item_ids = items(cat, found)
     left, top, right, bottom = crop_box({**positions, **{name: at for name, _kind, _rows, at

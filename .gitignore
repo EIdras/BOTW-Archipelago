@@ -15,6 +15,7 @@ __pycache__/
 *.sbitemico
 !assets/wiiu/Item_AP.sbitemico
 !assets/wiiu/Item_AP_Jewel.sbitemico
+!assets/wiiu/Obj_APTriforcePiece.sbitemico
 
 # Local configuration of the lab tools
 botw_client.json
