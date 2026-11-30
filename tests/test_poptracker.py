@@ -284,7 +284,7 @@ class PackTests(unittest.TestCase):
     def test_with_vanilla_statues_four_spirit_orbs_count_as_a_heart_container(self):
         orb = next(row for row in self.cat.ITEMS if row["name"] == "Spirit Orb")
         entry = next(entry for entry in self.json("items/items.json") if entry["name"] == "Spirit Orb")
-        self.assertEqual((entry["type"], entry["codes"], entry["max_quantity"]), ("consumable", "spirit_orb", 120))
+        self.assertEqual((entry["type"], entry["codes"], entry["max_quantity"]), ("consumable", "spirit_orb", 148))
         self.assertIn(f'[{orb["id"]}] = "spirit_orb"', self.pack.read("scripts/data.lua").decode())
         self.assertEqual(self.json("layouts/tracker.json")["item_grid"]["rows"][-1][-2], "spirit_orb")
         logic = self.pack.read("scripts/logic.lua").decode()

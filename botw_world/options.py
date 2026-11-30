@@ -268,12 +268,14 @@ class TrapWeights(OptionCounter):
 class SpiritOrbs(Choice):
     """How hearts and stamina are won. The Goddess Statues trade four Spirit Orbs
     for a heart container or a stamina vessel, as in the game, whichever you choose.
-    containers: 17 heart containers, 5 stamina vessels and 20 Spirit Orbs are items;
-    the logic counts the heart containers.
-    vanilla_statues: 108 Spirit Orbs are items, and no heart container nor stamina
-    vessel: the statues give them all. The Master Sword asks for 40 Spirit Orbs, ten
-    heart containers. This adds 66 items, which need room: chest_sanity, or
-    korok_sanity with fewer Koroks holding your own filler (korok_local_filler).
+    containers: heart_containers heart containers and stamina_vessels stamina vessels are
+    items, and Spirit Orbs for the trades left before the game's most (30 hearts, 3
+    stamina wheels), 20 at most: 12 with the defaults. The logic counts the heart containers.
+    vanilla_statues: four Spirit Orbs for each of those heart containers and stamina
+    vessels are items, and no container: the statues give them all (136 orbs with the
+    defaults). The Master Sword asks for 40 Spirit Orbs, ten heart containers. This adds
+    90 items with the defaults, which need room: chest_sanity, or korok_sanity with fewer
+    Koroks holding your own filler (korok_local_filler).
     statue_checks: each trade at a statue is a location, up to statue_offerings of them,
     and gives nothing more; heart containers and stamina vessels are items, as with
     containers, and four Spirit Orbs per offering. Offering k asks for 4k orbs, and the
@@ -285,10 +287,30 @@ class SpiritOrbs(Choice):
     default = 0
 
 
+class HeartContainers(Range):
+    """How many heart containers are items (with spirit_orbs on vanilla_statues, four
+    Spirit Orbs each). Link starts with 3 hearts and the game stops at 30: 27 at most. The
+    Master Sword asks for ten; those beyond are useful items, not progression."""
+    display_name = "Heart Containers"
+    range_start = 10
+    range_end = 27
+    default = 24
+
+
+class StaminaVessels(Range):
+    """How many stamina vessels are items (with spirit_orbs on vanilla_statues, four
+    Spirit Orbs each). Five make a stamina wheel; Link starts with one and the game
+    stops at three: 10 at most."""
+    display_name = "Stamina Vessels"
+    range_start = 0
+    range_end = 10
+    default = 10
+
+
 class StatueOfferings(Range):
     """With spirit_orbs on statue_checks, how many trades at the Goddess Statues are
-    locations. Four Spirit Orbs per offering are items: five take the 20 of containers,
-    and each one more adds four orbs and a location. Every orb is progression, which
+    locations. Four Spirit Orbs per offering are items, in place of the orbs of
+    containers: each offering adds four orbs and a location. Every orb is progression, which
     the Koroks, the chests and the quests hold only with korok_progression,
     chest_progression or quest_progression: above some ten offerings, turn one of
     them on."""
@@ -514,6 +536,8 @@ class BotwOptions(PerGameCommonOptions):
     bike_anywhere: BikeAnywhere
     cutscene_skip: CutsceneSkip
     spirit_orbs: SpiritOrbs
+    heart_containers: HeartContainers
+    stamina_vessels: StaminaVessels
     statue_offerings: StatueOfferings
     chest_sanity: ChestSanity
     chest_progression: ChestProgression
@@ -546,7 +570,7 @@ OPTION_GROUPS = [
     OptionGroup("Maps", [TowerMaps, EarlyMap, TowersNeedMaps, RegionLock, MapTravelPoints]),
     OptionGroup("Horses", [ProgressiveHorse]),
     OptionGroup("Master Cycle Zero", [BikeAnywhere]),
-    OptionGroup("Spirit Orbs", [SpiritOrbs, StatueOfferings]),
+    OptionGroup("Spirit Orbs", [SpiritOrbs, HeartContainers, StaminaVessels, StatueOfferings]),
     OptionGroup("Chests", [ChestSanity, ChestProgression, ShrineChestItems, MasterMode]),
     OptionGroup("Koroks", [KorokSanity, KorokCount, KorokLocalFiller, KorokProgression]),
     OptionGroup("Chest and Korok Regions", [SanityRegions, ChestAreas]),

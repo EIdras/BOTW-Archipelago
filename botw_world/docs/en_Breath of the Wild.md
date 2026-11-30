@@ -104,7 +104,7 @@ contents.
 - The four champions' abilities, progressive: the first copy is the ability, the second the upgraded power of the
   Champions' Ballad (shorter recharge).
 - Progressive Climbing Gear and Progressive Stealth Set (three pieces each).
-- 17 Heart Containers and 5 Stamina Vessels, or 88 more Spirit Orbs in their place ([`spirit_orbs`](#spirit-orbs)).
+- 24 Heart Containers and 10 Stamina Vessels by default, or Spirit Orbs in their place ([`spirit_orbs`](#spirit-orbs)).
 - The maps of the 14 regions (all but the Great Plateau's), with the [`tower_maps`](#region-maps) option.
 
 **Useful items**
@@ -194,6 +194,8 @@ stamina vessels help without being required.
 | Horses | [`progressive_horse`](#progressive-horse) | false | Four horses in turn, for Epona and the Master Cycle Zero |
 | Master Cycle Zero | [`bike_anywhere`](#master-cycle-zero-anywhere) | false | The bike in the desert and on Death Mountain |
 | Spirit Orbs | [`spirit_orbs`](#spirit-orbs) | `containers` | Hearts and stamina as items, or from the statues |
+| | [`heart_containers`](#spirit-orbs) | 24 | Heart Containers among the items (10 to 27) |
+| | [`stamina_vessels`](#spirit-orbs) | 10 | Stamina Vessels among the items (0 to 10) |
 | | [`statue_offerings`](#spirit-orbs) | 5 | With `statue_checks`, the statues' offerings that are locations (1 to 30) |
 | Chests | [`chest_sanity`](#locations) | `off` | Chests as locations: `check_only`, or `ap_items` that the chests hold |
 | | [`chest_progression`](#locations) | false | Chests may hold items needed to finish a game |
@@ -336,17 +338,19 @@ landing. The logic does not change.
 ### Spirit Orbs
 
 As in the game, any Goddess Statue (the Temple of Time's on the Great Plateau too) trades four Spirit Orbs for a heart
-container or a stamina vessel, as you choose.
+container or a stamina vessel, as you choose. `heart_containers` (24 by default, 10 to 27) and `stamina_vessels` (10
+by default, 0 to 10) say how many there are; Link starts with 3 hearts and one stamina wheel, and the game stops at 30
+hearts and 3 wheels. The Master Sword asks for 10 Heart Containers: those beyond are useful items, not progression.
 
 | `spirit_orbs` | Items | The Master Sword asks for |
 |---|---|---|
-| `containers` (default) | 17 Heart Containers, 5 Stamina Vessels, 20 Spirit Orbs | 10 Heart Containers |
-| `vanilla_statues` | 108 Spirit Orbs: the statues give every heart and stamina vessel | 40 Spirit Orbs |
-| `statue_checks` | 17 Heart Containers, 5 Stamina Vessels, four Spirit Orbs per offering | 10 Heart Containers |
+| `containers` (default) | the Heart Containers and Stamina Vessels, and four Spirit Orbs for each trade left before the game's most, 20 at most (12 with the defaults) | 10 Heart Containers |
+| `vanilla_statues` | four Spirit Orbs for each Heart Container and Stamina Vessel (136 with the defaults): the statues give every heart and stamina vessel | 40 Spirit Orbs |
+| `statue_checks` | the Heart Containers and Stamina Vessels, four Spirit Orbs per offering | 10 Heart Containers |
 
 With `vanilla_statues`, the logic counts on the statues' hearts: trading for stamina, or trading hearts back at the
 Horned Statue in Hateno, keeps the Master Sword waiting. Only 40 orbs are needed; the others may lie anywhere, a Korok or
-a chest that holds nothing needed too. The 66 more items need room: without it, generation stops and says so.
+a chest that holds nothing needed too. The 90 more items (with the defaults) need room: without it, generation stops and says so.
 `chest_sanity`, or `korok_sanity` with a lower `korok_local_filler`, gives it.
 
 With `statue_checks`, each trade at a statue is a location, "Goddess Statue - Offering 1" to the number

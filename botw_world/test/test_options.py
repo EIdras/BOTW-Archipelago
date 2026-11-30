@@ -12,8 +12,8 @@ from ..catalog import (ALL_SHRINES, BOSS_ID_BASE, BOSSES, CHEST_ID_BASE, CHESTS,
                        KOROK_ID_BASE, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS, QUEST_ID_BASE, QUESTS, RUNES, TRAPS, WEAPONS,
                        map_keys, requirements)
 
-# The filler of the default options: 159 locations, 119 declared items, 14 maps.
-FILLER_SLOTS = 26
+# The filler of the default options: 159 locations, 123 declared items, 14 maps.
+FILLER_SLOTS = 22
 
 
 class TestWithoutShops(BotwTestBase):
@@ -82,7 +82,7 @@ class TestEveryFillerATrap(BotwTestBase):
         self.assertFalse(set(pool) & {name for _, items in FILLER.values() for name in items})
         traps = [item for item in self.multiworld.itempool if item.trap]
         self.assertEqual(len(traps), FILLER_SLOTS)
-        # Drawn at random, of equal weights: every kind may not come up in 26
+        # Drawn at random, of equal weights: every kind may not come up in 22
         # draws, but nearly always four of them.
         names = {item.name for item in traps}
         self.assertLessEqual(names, {"Weapon Shatter", "Blood Moon", "Rupoor", "Hearts Down", "Strip Down",

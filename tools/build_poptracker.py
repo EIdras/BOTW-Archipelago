@@ -108,8 +108,11 @@ HORSES = (("Giant Horse", "GNT", (62, 62, 70), (236, 128, 40)),
 # the Master Cycle Zero; Epona alone, her own stage.
 COPIES = {"Progressive Horse": [("Epona", 1), ("Epona", 2), ("Epona", 3), ("Master Cycle Zero", 1)],
           "Epona": [("Epona", 3)]}
-# The most Spirit Orbs a seed holds: the game's, one a shrine.
-SPIRIT_ORBS = 120
+# The most heart containers and stamina vessels a seed holds (heart_containers, stamina_vessels):
+# the game's most, 30 hearts and 3 stamina wheels.
+CONTAINERS = {"Heart Container": 27, "Stamina Vessel": 10}
+# The most Spirit Orbs a seed holds: four for each of those, with spirit_orbs on vanilla_statues.
+SPIRIT_ORBS = 4 * sum(CONTAINERS.values())
 # The regions panel (tools/poptracker_regions.py): a tile a region of the tower
 # maps (the world's tower_maps option), laid out as Hyrule; the Great Plateau's,
 # where the game starts, always lit. Its label stands for its map when the pack
@@ -557,7 +560,7 @@ def items(cat, icons: dict[str, bytes] | None = None) -> tuple[list, dict, dict]
         item_code = code(name)
         ids[item["id"]] = item_code
         path = f"images/items/{item_code}.png"
-        count = int(item.get("count", 1))
+        count = CONTAINERS.get(name, int(item.get("count", 1)))
         if name == "Epona":
             # The horses received, each its stage (ITEM_COPIES).
             stages = []

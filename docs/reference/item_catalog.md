@@ -24,8 +24,8 @@ the number of locations: 159 locations without the shop options (26 filler items
 | Progressive Revali's Gale, Progressive Daruk's Protection, Progressive Urbosa's Fury, Progressive Mipha's Grace | 2 each | the champion's ability, with its get window, then its "+" (the Champions' Ballad's power, in its place); the end of each song is a location and no longer gives it ([`botw_patch/ballad_ends.py`](../../botw_patch/ballad_ends.py)); before the Paraglider, the Gale still lifts Link but the paraglider shuts as he takes control back, and so does the Zora armor's waterfall climb ([`tools/build_gale_glide_native.py`](../../tools/build_gale_glide_native.py)) |
 | Progressive Climbing Gear | 3 | body, head, legs, in that order |
 | Progressive Stealth Set | 3 | body, head, legs, in that order |
-| Heart Container | 17 | one heart, with the game's get window |
-| Stamina Vessel | 5 | one stamina segment, with the game's get window |
+| Heart Container | 24 (`heart_containers`) | one heart, with the game's get window |
+| Stamina Vessel | 10 (`stamina_vessels`) | one stamina segment, with the game's get window |
 | Master Sword, Hylian Shield, Champion's Tunic | 1 each | the equipment |
 | Ancient Bridle, Ancient Saddle | 1 each | the horse gear |
 | Master Cycle Zero | 1 | the motorcycle (DLC 2), as a rune: the Sheikah Slate's download screen (type 5, as `Demo645_0` gives it, without equipping it), then its flag; the rune in hand stays selected, and with none, the client has the game select the motorcycle as the inventory does (owned but unselected, the Slate had no module to use); its tank is full |
@@ -47,7 +47,7 @@ taken by traps instead, drawn by `trap_weights` (0 by default: no trap). What ea
 
 | Archipelago item | Count | In the game |
 |---|---:|---|
-| Spirit Orb | 20 | one Spirit Orb |
+| Spirit Orb | 12 (the trades left before 30 hearts and 3 wheels, 20 at most) | one Spirit Orb |
 | Ancient Core | 10 | one ancient core |
 | Star Fragment | 8 | one star fragment |
 | Korok Seed | 0 | one Korok seed: none in the pool, the Koroks give theirs |

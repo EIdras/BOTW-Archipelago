@@ -18,7 +18,7 @@ from .catalog import (BOSSES, CHESTS, EXTRA_FILLER, FILLER, GAME, GENTLE_REGIONS
                       NEIGHBOURS,
                       OFFERINGS, OPEN_BORDERS, ORBS_PER_TRADE, QUESTS, SIDE_QUEST_ITEMS, TRAPS, TRAVEL_SHRINES, TRAVEL_TERMINALS, WEAPON_LEVELS, WORLD_VERSION, categories,
                       map_keys, requirements)
-from .options import ELEMENTAL_TRAPS, OPTION_GROUPS, PRESETS, BotwOptions, ChestSanity, EarlyMap, SpiritOrbs, TowerMaps, WeaponOrder
+from .options import ELEMENTAL_TRAPS, OPTION_GROUPS, PRESETS, BotwOptions, ChestSanity, EarlyMap, HeartContainers, SpiritOrbs, StaminaVessels, TowerMaps, WeaponOrder
 from .tracker import TRACKER_WORLD, BotwSettings
 from .slot_file import BotwSlotFile
 from worlds.LauncherComponents import Component, SuffixIdentifier, Type, components, icon_paths, launch
@@ -139,7 +139,7 @@ class BotwWorld(World):
                     "sanctum_divine_beasts", "sanctum_shrines",
                     "sanctum_master_sword", "sanctum_runes", "beedle_shop_items", "stall_items", "tower_maps",
                     "towers_need_maps", "region_lock", "map_travel_points", "bike_anywhere",
-                    "cutscene_skip", "spirit_orbs", "statue_offerings", "chest_sanity", "shrine_chest_items", "korok_sanity", "korok_count",
+                    "cutscene_skip", "spirit_orbs", "heart_containers", "stamina_vessels", "statue_offerings", "chest_sanity", "shrine_chest_items", "korok_sanity", "korok_count",
                     "sanity_regions", "chest_areas",
                     "side_quest_sanity", "shrine_quest_sanity", "boss_sanity", "progressive_horse",
                     "master_mode")
@@ -480,9 +480,14 @@ class BotwWorld(World):
         # progressive_horse: four Progressive Horses, the last two Epona and the Master Cycle Zero.
         for name in (("Epona", "Master Cycle Zero") if self.options.progressive_horse else ("Progressive Horse",)):
             del counts[name]
+        hearts, vessels = self.options.heart_containers.value, self.options.stamina_vessels.value
+        counts["Heart Container"], counts["Stamina Vessel"] = hearts, vessels
+        # The trades left before the game's most, 30 hearts and 3 stamina wheels, 20 orbs at most.
+        counts["Spirit Orb"] = min(counts["Spirit Orb"], ORBS_PER_TRADE * (
+            HeartContainers.range_end - hearts + StaminaVessels.range_end - vessels))
         if self.options.spirit_orbs == SpiritOrbs.option_vanilla_statues:
             # The statues give the hearts and the stamina, for the orbs in their place.
-            counts["Spirit Orb"] += ORBS_PER_TRADE * (counts.pop("Heart Container") + counts.pop("Stamina Vessel"))
+            counts["Spirit Orb"] = ORBS_PER_TRADE * (counts.pop("Heart Container") + counts.pop("Stamina Vessel"))
         elif self.options.spirit_orbs == SpiritOrbs.option_statue_checks:
             # Four orbs per offering, which gives nothing more: none is left over.
             counts["Spirit Orb"] = ORBS_PER_TRADE * len(self.offerings)
@@ -522,6 +527,9 @@ class BotwWorld(World):
             # Korok or a chest that holds nothing needed may hold too.
             for item in [item for item in pool if item.name == "Spirit Orb"][ORBS_PER_TRADE * HEARTS_NEEDED:]:
                 item.classification = ItemClassification.filler
+        # The logic counts the Master Sword's heart containers; the others are useful.
+        for item in [item for item in pool if item.name == "Heart Container"][HEARTS_NEEDED:]:
+            item.classification = ItemClassification.useful
         # Traps as many as without the chests, the Koroks, the quests and the bosses, which would bring
         # hundreds more.
         extra = len(self.chests) + len(self.master_chests) \

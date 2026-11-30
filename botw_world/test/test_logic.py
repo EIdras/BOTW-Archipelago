@@ -127,13 +127,37 @@ class TestMasterSword(LogicTestBase):
         self.assertTrue(self.can_reach_location("Master Sword Pedestal"))
 
 
+class TestContainerCounts(LogicTestBase):
+    def counts(self, options: dict) -> tuple:
+        from .test_tracker import generate
+        pool = generate(options).itempool
+        names = [item.name for item in pool]
+        hearts = [item for item in pool if item.name == "Heart Container"]
+        return (names.count("Heart Container"), names.count("Stamina Vessel"), names.count("Spirit Orb"),
+                sum(item.advancement for item in hearts), sum(item.useful for item in hearts))
+
+    def test_the_orbs_trade_what_is_left_before_the_games_most(self) -> None:
+        # 30 hearts and 3 stamina wheels: 27 containers and 10 vessels beyond the start.
+        self.assertEqual(self.counts({}), (24, 10, 12, 10, 14))
+        self.assertEqual(self.counts({"heart_containers": 17, "stamina_vessels": 5}), (17, 5, 20, 10, 7))
+        self.assertEqual(self.counts({"heart_containers": 27, "stamina_vessels": 10}), (27, 10, 0, 10, 17))
+
+    def test_the_statues_trade_four_orbs_for_each_container(self) -> None:
+        self.assertEqual(self.counts({"spirit_orbs": "vanilla_statues", "heart_containers": 10,
+                                      "stamina_vessels": 0}), (0, 0, 40, 0, 0))
+
+    def test_the_offerings_keep_the_containers(self) -> None:
+        self.assertEqual(self.counts({"spirit_orbs": "statue_checks", "heart_containers": 12,
+                                      "stamina_vessels": 3}), (12, 3, 20, 10, 2))
+
+
 class TestVanillaStatues(LogicTestBase):
-    # Room for the 66 more items: Koroks that hold no local filler.
+    # Room for the 90 more items: Koroks that hold no local filler.
     options = {**MAPLESS, "spirit_orbs": "vanilla_statues", "korok_sanity": True, "korok_local_filler": 0}
 
     def test_the_statues_give_the_hearts_and_the_stamina(self) -> None:
         names = [item.name for item in self.multiworld.itempool if item.player == self.player]
-        self.assertEqual(names.count("Spirit Orb"), 108)
+        self.assertEqual(names.count("Spirit Orb"), 136)
         self.assertNotIn("Heart Container", names)
         self.assertNotIn("Stamina Vessel", names)
         # Those the Master Sword asks for are progression; the others, filler, may lie in a Korok.
@@ -166,7 +190,7 @@ class TestStatueChecks(LogicTestBase):
                          [(f"Goddess Statue - Offering {k}", 40000 + k) for k in range(1, 6)])
         names = [item.name for item in self.multiworld.itempool if item.player == self.player]
         self.assertEqual((names.count("Spirit Orb"), names.count("Heart Container"), names.count("Stamina Vessel")),
-                         (20, 17, 5))
+                         (20, 24, 10))
         self.assertTrue(all(item.advancement for item in self.get_items_by_name("Spirit Orb")))
         slot_data = self.world.fill_slot_data()
         self.assertEqual((slot_data["spirit_orbs"], slot_data["statue_offerings"], slot_data["client_schema"],
