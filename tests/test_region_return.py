@@ -550,17 +550,21 @@ class Runtime(unittest.TestCase):
         live.get = lambda h, kind: True
         self.assertEqual({"West", "East"}, set(border.closed_source()))
 
-    def test_playing_asks_the_delivery_backend_and_life(self):
+    def test_playing_asks_the_delivery_backend_life_and_the_events(self):
         from types import SimpleNamespace
+        from unittest import mock
         runtime, live = self.runtime(Memory())
-        seen = []
+        seen, event = [], [False]
         runtime.deliveries = SimpleNamespace(backend=SimpleNamespace(playing=lambda: seen.append(1) or True))
         playing = runtime._make_border({"region_lock": 1}).playing
-        live.get = lambda h, kind: 12
-        self.assertTrue(playing())
-        live.get = lambda h, kind: 0
-        self.assertFalse(playing())
-        self.assertEqual(1, len(seen))
+        with mock.patch("tools.cemu.autonomous_eventflow.event_running", lambda process, base: event[0]):
+            live.get = lambda h, kind: 12
+            self.assertTrue(playing())
+            event[0] = True             # a fast travel's departure: Link in the world
+            self.assertFalse(playing())
+            live.get = lambda h, kind: 0
+            self.assertFalse(playing())
+        self.assertEqual(2, len(seen))
 
     def test_a_message_closed_by_the_game_is_logged(self):
         runtime, _ = self.runtime(Memory())

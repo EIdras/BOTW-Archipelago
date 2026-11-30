@@ -801,10 +801,14 @@ class BotwClientRuntime:
 
         def playing():
             """Link in the world (no menu, dialogue, event or loading: the delivery
-            backend's guard) and alive."""
+            backend's guard), alive, and no event running: a fast travel's departure
+            (Demo005_0) leaves Link in the world, and closes the message at every frame
+            as soon as it starts, its sound each time, before the hold sees it shown."""
+            from tools.cemu.autonomous_eventflow import event_running
             life = get("CurrentHart", "s32")
             in_world = getattr(getattr(getattr(self, "deliveries", None), "backend", None), "playing", None)
-            return life is not None and life > 0 and (in_world is None or bool(in_world()))
+            return (life is not None and life > 0 and (in_world is None or bool(in_world()))
+                    and not event_running(process, cave.base))
 
         back = RegionReturn(read, write, get, set_flag, areas)
         return RegionBorder(read, write, cave.hold_center, areas, closed, back=back, playing=playing,
