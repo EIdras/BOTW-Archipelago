@@ -16,9 +16,6 @@ POWER_UP_LINES = {0: "DemoMsg/Demo032_0:Demo032_0_Text020",
                   2: "DemoMsg/Demo032_0:Demo032_0_Text019"}
 
 
-# The bool flags the pack adds that an item sets (botw_patch/ganon_gate.py): absent from
-# the game's GameData table, and from a pack built before them.
-PACK_FLAGS = ("APTriforcePiece",)
 TRIFORCE_PIECE = "Triforce Piece"
 
 
@@ -75,7 +72,7 @@ def validate_item_map(items_path: Path = ITEMS_JSON,
                "native_trap", "arrows", "cook", "pouch_slot", "horse", "map", "sensor"}
     from .gamedata_table import load
     gamedata = load()
-    flag_types = {flag_name: kind for kind, flag_name in gamedata.values()} | dict.fromkeys(PACK_FLAGS, "bool")
+    flag_types = {flag_name: kind for kind, flag_name in gamedata.values()}
     for name, entry, delivery in _deliveries(mapping):
         kind = delivery.get("kind")
         if kind not in allowed:

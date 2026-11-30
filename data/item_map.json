@@ -260,6 +260,6 @@
     {"name":"Hearty Mushroom Skewer","generated_filler":true,"delivery":{"kind":"cook","ingredients":["Item_Mushroom_N","Item_Mushroom_N","Item_Mushroom_N"]},"display_actor":"Item_Cook_A_01","window":"always"},
     {"name":"Mighty Simmered Fruit","generated_filler":true,"delivery":{"kind":"cook","ingredients":["Item_Fruit_H","Item_Fruit_H","Item_Fruit_H"]},"display_actor":"Item_Cook_B_02","window":"always"},
     {"name":"20 Bomb Arrows","generated_filler":true,"delivery":{"kind":"arrows","actor":"Obj_BombArrow_A_04"},"display_actor":"Obj_BombArrow_A_04","pickup":true},
-    {"name":"Triforce Piece","delivery":{"kind":"flags","writes":[["APTriforcePiece",true]]},"display_actor":"Item_AP"}
+    {"name":"Triforce Piece","delivery":{"kind":"actors","actors":["Obj_APTriforcePiece"]},"display_actor":"Obj_APTriforcePiece"}
   ]
 }

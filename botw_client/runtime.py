@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .backend import DeliveryCommand, DeliveryCoordinator, DeliveryStatus
 from .compatibility import CLIENT_SCHEMAS
-from .items import TRIFORCE_PIECE
+from .items import TRIFORCE_PIECE, triforce_line
 from .game import BotwGame, GameNotReady, game_starting
 from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, SCHEMA_LOCATION_COUNTS,
                         load_targets, tower_activation_flag)
@@ -1562,7 +1562,8 @@ class BotwClientRuntime:
         return bool(ganon) and all(have >= need for _w, have, need in self._sanctum_requirements())
 
     def _triforce_pieces(self) -> int:
-        """The Triforce Pieces received: only their number counts, nothing is given in game."""
+        """The Triforce Pieces received: their number, what the goal and the sanctum count
+        (the inventory's, botw_patch/triforce_piece.py, only shows it)."""
         return sum(self.ap.item_name(item) == TRIFORCE_PIECE
                    for item in (getattr(self.ap, "received_items", None) or {}).values())
 
@@ -2474,6 +2475,16 @@ class BotwClientRuntime:
         return 'skip' if self._vanilla_window(index) or self._repeat_filler(index) else 'present'
 
     def _received_line(self, index: int, item, *, wait: bool = True) -> str | None:
+        """The journal's line for this item (_server_line); a Triforce Piece's
+        with its count, "(37 of 100)": its get window, the game's, has none."""
+        line = self._server_line(index, item, wait=wait)
+        if line is not None and self.ap.item_name(item) == TRIFORCE_PIECE:
+            count = triforce_line(self._received_before(index, TRIFORCE_PIECE) + 1,
+                                  getattr(self.ap, "slot_data", None) or {})
+            line += f" ({count})" if count else ""
+        return line
+
+    def _server_line(self, index: int, item, *, wait: bool = True) -> str | None:
         """The server's own line for this item (PrintJSON ItemSend), taken out
         of the queue; after JOURNAL_SERVER_WAIT_SECONDS without one (items
         received offline, console /send), or at once without `wait`, the same

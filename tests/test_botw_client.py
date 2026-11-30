@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from botw_client import gamedata_table
-from botw_client.items import PACK_FLAGS, load_item_map, validate_item_map
+from botw_client.items import load_item_map, validate_item_map
 from botw_client.locations import (BOSS_NAMES, CHEST_NUMBERS, EXPECTED_LOCATION_COUNT, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES,
                                    LocationTarget,
                                    LocationTracker, load_targets)
@@ -41,8 +41,7 @@ class ClientDataTests(unittest.TestCase):
         self.assertEqual(validate_item_map(), (107, 141))   # with Rupee Bundle, the Red Rupee's former name
         mapping = load_item_map()
         gamedata = gamedata_table.load()
-        # The pack's own flags (APTriforcePiece) are not in the game's table.
-        types = {name: kind for kind, name in gamedata.values()} | dict.fromkeys(PACK_FLAGS, "bool")
+        types = {name: kind for kind, name in gamedata.values()}
         for name, entry in mapping.items():
             delivery = entry["delivery"]
             if delivery["kind"] == "flags":

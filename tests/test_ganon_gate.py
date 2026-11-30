@@ -174,6 +174,14 @@ class ClientGateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(triforce_line(4, {"goal": 3, "goal_triforce_pieces": 15, "sanctum_triforce_pieces": 10}),
                          "4 of 15")
 
+    def test_a_piece_s_journal_line_says_how_many_are_held(self):
+        # Its get window, the game's, has no count: the journal line carries it.
+        runtime = self.runtime(_Game(), {"goal": 3, "goal_triforce_pieces": 15},
+                               received=["Triforce Piece", "Cryonis", "Triforce Piece"])
+        runtime._server_line = lambda index, item, wait=True: f"line {index}"
+        self.assertEqual(runtime._received_line(2, "Triforce Piece"), "line 2 (2 of 15)")
+        self.assertEqual(runtime._received_line(1, "Cryonis"), "line 1")
+
     async def test_a_pack_without_the_gate_is_left_alone(self):
         game = _Game()
         game.ganon_gate = lambda: None

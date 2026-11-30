@@ -195,7 +195,7 @@ class NativeDeliveryGraphTests(unittest.TestCase):
             "Traveler's Saddle", "Traveler's Bridle", "Knight's Saddle", "Knight's Bridle", "Royal Saddle",
             "Royal Bridle", "Monster Saddle", "Monster Bridle", "Extravagant Saddle", "Extravagant Bridle",
             *(trap.item for trap in TRAPS if trap.host == QUIET_FLOW), "Cucco Swarm", "Downpour",
-            "Yiga Ambush", "Paranoia", "Freeze", "Lightning Strike", "Fire", "Triforce Piece"})
+            "Yiga Ambush", "Paranoia", "Freeze", "Lightning Strike", "Fire"})
         # The traps' own entries come first, then the delivery entries.
         added = [name for name, _ in quiet["entry_points"][len(vanilla["entry_points"]):]]
         self.assertEqual(quiet["entry_points"][:len(vanilla["entry_points"])],

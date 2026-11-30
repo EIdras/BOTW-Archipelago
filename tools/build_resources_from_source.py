@@ -33,7 +33,7 @@ from tools import build_plateau_sensor_candidate as sensor
 from tools import build_master_sword_candidate as sword
 from botw_patch import (ballad_ends, beast_heart, bike_anywhere, camera_sensor, chests, cutscene_skip, death_link,
                         downpour, ganon_gate, gerudo_outfit, goron_armor, horses, hud_layout, loading_icon,
-                        pedestal, purah_upgrades, statue_checks, traps)
+                        pedestal, purah_upgrades, statue_checks, traps, triforce_piece)
 from botw_patch.ap_quest import INPUT_HASHES as STATUS_INPUTS
 
 TITLE = "Pack/TitleBG.pack"
@@ -71,6 +71,7 @@ UPDATE_HASHES = {
     **purah_upgrades.PACKS,
     **ganon_gate.PACKS,
     **ballad_ends.PACKS,
+    **triforce_piece.PACKS,
 }
 # What a pack of another version than the European one is also built from.
 REGION_SOURCES = ("botw_client/regions.py", "data/region_hashes.json")
@@ -89,7 +90,7 @@ SOURCE_FILES = (
     "botw_patch/horses.py", "botw_patch/downpour.py", "botw_patch/game_files.py",
     *gerudo_outfit.SOURCE_FILES, *ganon_gate.SOURCE_FILES, *beast_heart.SOURCE_FILES,
     *goron_armor.SOURCE_FILES, *pedestal.SOURCE_FILES, *camera_sensor.SOURCE_FILES,
-    *purah_upgrades.SOURCE_FILES, *ballad_ends.SOURCE_FILES,
+    *purah_upgrades.SOURCE_FILES, *ballad_ends.SOURCE_FILES, *triforce_piece.SOURCE_FILES,
 )
 
 
@@ -131,7 +132,8 @@ def stage_names(shops: list | None = None, status: dict | None = None) -> list[s
             *(["the Master Cycle Zero"] if bike_anywhere.enabled(status) else []),
             *(["the cutscenes"] if cutscene_skip.enabled(status) else []),
             *(["the Goddess Statues"] if statue_checks.enabled(status) else []),
-            *(["the chests"] if chests.enabled(status) else []), "the texts"]
+            *(["the chests"] if chests.enabled(status) else []),
+            *(["the Triforce Piece"] if triforce_piece.enabled(status) else []), "the texts"]
 
 
 def generate(content, binding_token: int, shops: list | None = None,
@@ -381,6 +383,11 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
                              "held": [list(held) for held in chests.held(shrines, master)]}
         if shrines:
             catalog["chests"]["shrines"] = True
+    if triforce_piece.enabled(status):
+        stage()
+        # The Triforce Piece, a key item that stacks as the Spirit Orbs (botw_patch/triforce_piece.py).
+        files, edits = triforce_piece.generate(files, game)
+        changes.extend(edits)
     stage()
     # Vilia's lines at the price she now asks (botw_patch/gerudo_outfit.py).
     files, edits = gerudo_outfit.generate_texts(files, game)

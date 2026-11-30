@@ -141,8 +141,9 @@ The `goal` option says what finishes your game:
 Whatever the goal, Ganon's sanctum stays [sealed](#the-sealed-sanctum) until its own requirements are met.
 
 Triforce Pieces are items of the pool only when the `triforce` goal or `sanctum_triforce_pieces` asks for them: the
-most that either asks, and `triforce_pieces_extra` percent more (0 to 100, default 50: 22 pieces for 15). Nothing is
-given in game: a window counts them ("37 of 100"). They take the place of filler, in locations that may hold items
+most that either asks, and `triforce_pieces_extra` percent more (0 to 100, default 50: 22 pieces for 15). Each one is
+given by the game's get window, as a Spirit Orb: a key item of its own, whose count the inventory shows, and the
+Archipelago journal says how many are held ("37 of 100"). They take the place of filler, in locations that may hold items
 needed to finish a game: a seed with too few of them is refused, and says which options give more (chests or
 Koroks with their progression, quests, bosses).
 
