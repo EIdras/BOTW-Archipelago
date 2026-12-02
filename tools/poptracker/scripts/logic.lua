@@ -37,8 +37,13 @@ local function enabled(value)
     return value == true or (type(value) == "number" and value ~= 0)
 end
 
+-- With regional_runes (slot data), a rune is its copy for the location's region
+-- (data.lua REGIONAL_REQUIREMENTS, botw_world needs).
 function botw_access(id)
     local groups = REQUIREMENTS[tonumber(id)]
+    if enabled(SLOT_DATA.regional_runes) then
+        groups = REGIONAL_REQUIREMENTS[tonumber(id)] or groups
+    end
     return groups == nil or met(groups)
 end
 
@@ -193,7 +198,8 @@ end
 -- Hyrule Castle's sanctum stays sealed until the seed's requirements are met
 -- (botw_patch/ganon_gate.py, slot data "sanctum_*").
 function botw_ganon()
-    if not met(GOAL_REQUIREMENTS) then
+    local regional = enabled(SLOT_DATA.regional_runes)
+    if not met(regional and REGIONAL_GOAL_REQUIREMENTS or GOAL_REQUIREMENTS) then
         return false
     end
     if enabled(SLOT_DATA.sanctum_master_sword) and Tracker:ProviderCountForCode("master_sword") < 1 then
@@ -201,7 +207,15 @@ function botw_ganon()
     end
     if enabled(SLOT_DATA.sanctum_runes) then
         for _, code in ipairs(RUNES) do
-            if Tracker:ProviderCountForCode(code) < 1 then
+            -- With regional_runes, a copy of the rune for any region.
+            local found = false
+            for _, copy in ipairs(regional and REGIONAL_RUNE_COPIES[code] or {code}) do
+                if Tracker:ProviderCountForCode(copy) > 0 then
+                    found = true
+                    break
+                end
+            end
+            if not found then
                 return false
             end
         end

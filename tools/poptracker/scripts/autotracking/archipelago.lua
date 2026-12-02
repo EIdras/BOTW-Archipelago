@@ -72,23 +72,7 @@ local function on_clear(slot_data)
     botw_regions_changed()
 end
 
-local function on_item(index, item_id, item_name, player_number)
-    if index <= current_index then
-        return
-    end
-    current_index = index
-    local code = ITEM_CODES[item_id]
-    local stage = nil
-    local copies = ITEM_COPIES[item_id]
-    if copies then
-        -- Each copy its own button and stage (the Progressive Horse); past the last, the last.
-        copies_received[item_id] = (copies_received[item_id] or 0) + 1
-        local copy = copies[math.min(copies_received[item_id], #copies)]
-        code, stage = copy[1], copy[2]
-    end
-    if not code then
-        return
-    end
+local function light(code, stage)
     local item = Tracker:FindObjectForCode(code)
     if not item then
         return
@@ -108,6 +92,31 @@ local function on_item(index, item_id, item_name, player_number)
         end
     elseif item.Type == "consumable" then
         item.AcquiredCount = item.AcquiredCount + item.Increment
+    end
+end
+
+local function on_item(index, item_id, item_name, player_number)
+    if index <= current_index then
+        return
+    end
+    current_index = index
+    local code = ITEM_CODES[item_id]
+    local stage = nil
+    local copies = ITEM_COPIES[item_id]
+    if copies then
+        -- Each copy its own button and stage (the Progressive Horse); past the last, the last.
+        copies_received[item_id] = (copies_received[item_id] or 0) + 1
+        local copy = copies[math.min(copies_received[item_id], #copies)]
+        code, stage = copy[1], copy[2]
+    end
+    if not code then
+        return
+    end
+    light(code, stage)
+    -- regional_runes: a rune's copy for a region lights the rune too.
+    local rune = REGIONAL_ITEM_RUNES[item_id]
+    if rune then
+        light(rune, 1)
     end
 end
 

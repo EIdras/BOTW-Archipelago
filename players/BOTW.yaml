@@ -49,6 +49,9 @@ Breath of the Wild:
   # With the maps as items: a map received also opens the travel point of a shrine near where its region begins,
   # once Link has the Paraglider
   map_travel_points: false
+  # Magnesis, Remote Bomb, Stasis and Cryonis become one item per region, "Magnesis (Hebra)": a rune works only in
+  # the regions it was received for (56 more items: raise korok_count, or turn on chest or quest locations)
+  regional_runes: false
   # Epona and the Master Cycle Zero become four Progressive Horses, given in order: the Giant Horse, the Royal White
   # Stallion, Epona, then the Master Cycle Zero
   progressive_horse: false

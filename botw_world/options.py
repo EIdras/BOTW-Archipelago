@@ -221,9 +221,6 @@ class RegionalRunes(Toggle):
     entrance, Hyrule Castle in Central's. 56 more items. Purah's upgrades, "Remote Bomb+"
     and "Stasis+", work wherever their rune does."""
     display_name = "Regional Runes"
-    # Hidden until the game refuses a rune outside its regions: no client plays it yet
-    # (client schema 24).
-    visibility = Visibility.none
 
 
 class CutsceneSkip(Choice):
@@ -586,6 +583,7 @@ OPTION_GROUPS = [
     OptionGroup("Shops", [BeedleShopItems, StallItems]),
     OptionGroup("Weapons", [WeaponOrder]),
     OptionGroup("Maps", [TowerMaps, EarlyMap, TowersNeedMaps, RegionLock, MapTravelPoints]),
+    OptionGroup("Runes", [RegionalRunes]),
     OptionGroup("Horses", [ProgressiveHorse]),
     OptionGroup("Master Cycle Zero", [BikeAnywhere]),
     OptionGroup("Spirit Orbs", [SpiritOrbs, HeartContainers, StaminaVessels, StatueOfferings]),

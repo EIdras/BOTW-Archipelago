@@ -66,7 +66,7 @@ class PackTests(unittest.TestCase):
     def test_the_progressive_horse_shows_its_horses_on_epona_then_lights_the_master_cycle_zero(self):
         data = self.pack.read("scripts/data.lua").decode()
         self.assertIn('ITEM_COPIES = {[177] = {{"epona", 1}, {"epona", 2}, {"epona", 3}, '
-                      '{"master_cycle_zero", 1}}, [159] = {{"epona", 3}}}', data)
+                      '{"master_cycle_zero", 1}}, [159] = {{"epona", 3}}, ', data)
         script = self.pack.read("scripts/autotracking/archipelago.lua").decode()
         self.assertIn("code, stage = copy[1], copy[2]", script)
         self.assertIn("item.CurrentStage = stage - 1", script)
@@ -280,6 +280,37 @@ class PackTests(unittest.TestCase):
         for group in named:
             for item in re.findall(r'"([a-z0-9_]+)"', group):
                 self.assertIn(item, codes)
+
+    def test_with_regional_runes_a_rule_asks_for_the_copy_of_its_region(self):
+        ids = {row["name"]: row["id"] for row in self.cat.ITEMS + self.cat.LOCATIONS}
+        data = self.pack.read("scripts/data.lua").decode()
+        line = data.split("REGIONAL_REQUIREMENTS = ")[1].split("\n")[0]
+        starts = list(re.finditer(r"\[(\d+)\] = ", line))
+        table = {int(m.group(1)): line[m.end():starts[k + 1].start() if k + 1 < len(starts) else None]
+                 for k, m in enumerate(starts)}
+        copies = {poptracker.code(self.cat.regional_rune(rune, region)): region
+                  for rune in self.cat.REGIONAL_RUNES for region in poptracker.regional_regions()}
+        rows = {row["id"]: row for row in poptracker.located_rows(self.cat)}
+        self.assertGreater(len(table), 100)
+        for location_id, rule in table.items():
+            region = rows[location_id]["region"]
+            names = re.findall(r'"([a-z0-9_]+)"', rule)
+            self.assertFalse({"magnesis", "progressive_remote_bomb", "progressive_stasis", "cryonis"} & set(names))
+            self.assertEqual({copies[name] for name in names if name in copies},
+                             {self.cat.INNER_REGIONS.get(region, region)}, location_id)
+        # Any copy lights its rune; Purah's upgrades are the rune's "+".
+        self.assertIn(f'[{ids["Magnesis (Hebra)"]}] = "magnesis"', data.split("REGIONAL_ITEM_RUNES = ")[1])
+        self.assertIn(f'[{ids["Stasis+"]}] = {{{{"progressive_stasis", 2}}}}', data.split("ITEM_COPIES = ")[1])
+        self.assertEqual(data.split("REGIONAL_RUNE_COPIES = ")[1].split("\n")[0].count('"cryonis_'), 15)
+        grid = self.json("layouts/tracker.json")["regional_runes"]["rows"]
+        self.assertEqual(sorted(code for row in grid for code in row),
+                         sorted(poptracker.code(self.cat.regional_rune(rune, region))
+                                for rune in self.cat.REGIONAL_RUNES for region in poptracker.regional_regions()))
+        logic = self.pack.read("scripts/logic.lua").decode()
+        self.assertIn("REGIONAL_REQUIREMENTS[tonumber(id)] or groups", logic)
+        self.assertIn("regional and REGIONAL_RUNE_COPIES[code] or {code}", logic)
+        script = self.pack.read("scripts/autotracking/archipelago.lua").decode()
+        self.assertIn("local rune = REGIONAL_ITEM_RUNES[item_id]", script)
 
     def test_with_vanilla_statues_four_spirit_orbs_count_as_a_heart_container(self):
         orb = next(row for row in self.cat.ITEMS if row["name"] == "Spirit Orb")

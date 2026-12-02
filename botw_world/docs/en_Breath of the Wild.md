@@ -193,6 +193,7 @@ stamina vessels help without being required.
 | | [`towers_need_maps`](#towers-need-maps) | false | A tower needs its region's map too |
 | | [`region_lock`](#region-lock) | false | Regions open from the Great Plateau outward |
 | | [`map_travel_points`](#map-travel-points) | false | A map received opens a travel point |
+| Runes | [`regional_runes`](#regional-runes) | false | A rune works only in the regions it was received for |
 | Horses | [`progressive_horse`](#progressive-horse) | false | Four horses in turn, for Epona and the Master Cycle Zero |
 | Master Cycle Zero | [`bike_anywhere`](#master-cycle-zero-anywhere) | false | The bike in the desert and on Death Mountain |
 | Spirit Orbs | [`spirit_orbs`](#spirit-orbs) | `containers` | Hearts and stamina as items, or from the statues |
@@ -323,6 +324,19 @@ where its region begins, once Link has the Paraglider, so that he can warp there
 a location, cleared as ever. With `region_lock`, a region is then in the logic once its map and the Paraglider are
 received, whether or not it borders a region in the logic (its tower still needs it), and `early_map` draws as without
 `region_lock`.
+
+### Regional Runes
+
+With `regional_runes`, Magnesis, Remote Bomb, Stasis and Cryonis each become 15 items, one per region: "Magnesis
+(Hebra)", "Cryonis (Lake)"... A rune works only in the regions it was received for; elsewhere the game refuses it,
+as while Link swims. The regions are those of the 14 tower maps and the Great Plateau. Hyrule Castle counts as
+Central, and in a shrine or a Divine Beast the region Link last walked in outside counts. The client's journal
+names the runes that work as Link enters a region.
+
+The first copy of a rune gives the rune; the next ones only open more regions to it. Purah's upgrades are two items
+of their own, "Remote Bomb+" and "Stasis+", which work wherever their rune does. The logic asks for the copy of a
+location's region; with `sanctum_runes`, one copy of each rune, from any region, opens the sanctum. The option adds
+56 items, so a seed needs room for them: more Koroks (`korok_count`), or chests or quests as locations.
 
 ### Progressive Horse
 

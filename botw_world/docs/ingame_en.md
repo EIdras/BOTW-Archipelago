@@ -94,6 +94,12 @@ the last safe ground outside, his life kept, and the journal says what opens tha
 
 <!-- ![The fog at a closed region's border](../../docs/images/region-border.jpg) -->
 
+## Regional runes
+
+With the `regional_runes` option, a rune works only in the regions it was received for: elsewhere the game
+refuses it, as while Link swims. In a shrine or a Divine Beast, the region Link last walked in outside
+counts. As Link enters a region, the client's journal names the runes that work there.
+
 ## DeathLink
 
 With the `death_link` option, a death received is first announced in the journal, then Link dies as from a lethal
