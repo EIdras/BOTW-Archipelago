@@ -33,7 +33,7 @@ from tools import build_plateau_sensor_candidate as sensor
 from tools import build_master_sword_candidate as sword
 from botw_patch import (ballad_ends, beast_heart, bike_anywhere, camera_sensor, chests, cutscene_skip, death_link,
                         downpour, ganon_gate, gerudo_outfit, goron_armor, horses, hud_layout, loading_icon,
-                        pedestal, purah_upgrades, statue_checks, traps, triforce_piece)
+                        pedestal, purah_upgrades, regional_runes, statue_checks, traps, triforce_piece)
 from botw_patch.ap_quest import INPUT_HASHES as STATUS_INPUTS
 
 TITLE = "Pack/TitleBG.pack"
@@ -196,8 +196,10 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
     title = oead.Sarc(title_raw)
     def donor(name):
         return bytes(title.get_file(f"EventFlow/{name}.bfevfl").data)
-    specs, _unsupported = compile_native_entries()
-    catalog = delivery_catalog(binding_token=binding_token)
+    # regional_runes: their items' entries, only in the packs of a seed with the option.
+    regional = regional_runes.enabled(status)
+    specs, _unsupported = compile_native_entries(regional_runes=regional)
+    catalog = delivery_catalog(binding_token=binding_token, regional_runes=regional)
 
     donors = (donor("OperationGuide"), donor("Demo002_0"), donor("GetDemo"),
               donor("GetDemo"), donor("Demo017_0"))
@@ -205,7 +207,7 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
     def delivery(raw):
         raw, cancel_edits = restore_campfire_cancel(raw)
         raw, trap_edits = traps.add_entries(raw, MEMBER_FLOW)
-        result, edits = patch_delivery_flow(raw, *donors)
+        result, edits = patch_delivery_flow(raw, *donors, regional_runes=regional)
         result, binding_edits = patch_session_binding(result, binding_token)
         return result, cancel_edits + trap_edits + edits + binding_edits
 
@@ -213,7 +215,7 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
         # The silent twins, in their own flowchart (see QUIET_FLOW), and the
         # traps: their entries first, which their delivery entries call.
         raw, trap_edits = traps.add_entries(raw)
-        result, edits = patch_delivery_flow(raw, *donors, quiet=True)
+        result, edits = patch_delivery_flow(raw, *donors, quiet=True, regional_runes=regional)
         return result, trap_edits + edits
 
     def event_info(raw):
@@ -464,6 +466,12 @@ def build(content, output: Path, *, binding_token: int, shops: list | None = Non
         manifest["cutscene_skip"] = sorted(cutscene_skip.FLOWS)
         manifest["source_hashes"].update({name: digest((ROOT / name).read_bytes())
                                           for name in cutscene_skip.SOURCE_FILES})
+    if regional_runes.enabled(status):
+        # Only for seeds that ask for it, so that the others keep their identity: the
+        # delivery entries of the regional runes (botw_patch/delivery_flow.py).
+        manifest["regional_runes"] = True
+        manifest["source_hashes"].update({name: digest((ROOT / name).read_bytes())
+                                          for name in regional_runes.SOURCE_FILES})
     if statue_checks.enabled(status):
         # Only for seeds that ask for it, so that the others keep their identity.
         manifest["statue_checks"] = statue_checks.GIFT

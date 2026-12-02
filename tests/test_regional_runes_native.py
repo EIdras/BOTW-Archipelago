@@ -109,3 +109,54 @@ class CaveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeliveryTests(unittest.TestCase):
+    """A regional rune's delivery: the rune at its first copy of any region, nothing more after."""
+
+    def test_the_first_copy_gives_the_rune_and_the_next_ones_nothing(self):
+        from botw_client.delivery_plan import MutationKind, compile_delivery_plan
+        first = compile_delivery_plan("Magnesis (Hebra)", 0)
+        rune = compile_delivery_plan("Magnesis", 0)
+        self.assertEqual((first.item_name, first.steps), ("Magnesis (Hebra)", rune.steps))
+        again = compile_delivery_plan("Magnesis (Akkala)", 1)
+        self.assertEqual([[m.kind for m in step.mutations] for step in again.steps],
+                         [[MutationKind.ALREADY_OWNED]])
+        bomb = compile_delivery_plan("Remote Bomb (Faron)", 0)
+        self.assertEqual(bomb.steps, compile_delivery_plan("Progressive Remote Bomb", 0).steps)
+
+    def test_an_upgrade_is_its_progressive_runes_second_copy(self):
+        from botw_client.delivery_plan import MutationKind, compile_delivery_plan
+        for upgrade, rune in (("Remote Bomb+", "Progressive Remote Bomb"), ("Stasis+", "Progressive Stasis")):
+            plan = compile_delivery_plan(upgrade, 0)
+            self.assertEqual(plan.steps, compile_delivery_plan(rune, 1).steps)
+            self.assertIn(MutationKind.RUNE_POWER_UP, [m.kind for m in plan.steps[0].mutations])
+
+    def test_their_entries_only_in_the_packs_of_a_seed_with_the_option(self):
+        from botw_patch.delivery_flow import compile_native_entries, delivery_catalog, host_of, QUIET_FLOW
+        plain, _ = compile_native_entries()
+        regional, _ = compile_native_entries(regional_runes=True)
+        names = {entry.item_name for entry in regional} - {entry.item_name for entry in plain}
+        self.assertEqual(len(names), 62)
+        self.assertEqual([entry for entry in regional if entry.item_name not in names], plain)
+        catalog = delivery_catalog(regional_runes=True)["items"]
+        self.assertEqual(sorted(catalog["Cryonis (Lake)"]["variants"]), ["0", "1"])
+        self.assertEqual(sorted(catalog["Stasis+"]["variants"]), ["default"])
+        owned = [entry for entry in regional if entry.item_name == "Cryonis (Lake)" and entry.progressive_tier == 1]
+        self.assertEqual(len(owned), 1)
+        self.assertEqual(host_of(owned[0]), QUIET_FLOW)     # no window, the entry only commits
+        self.assertNotIn("Cryonis (Lake)", delivery_catalog()["items"])
+
+    def test_the_copies_are_counted_by_rune_every_region_together(self):
+        from types import SimpleNamespace
+        from botw_client.items import delivery_key, load_item_map
+        from botw_client.runtime import BotwClientRuntime
+        mapping = load_item_map()
+        self.assertEqual(delivery_key(mapping, "Stasis (Hebra)"), "Progressive Stasis")
+        self.assertEqual(delivery_key(mapping, "Stasis+"), "Stasis+")
+        self.assertEqual(delivery_key(mapping, "Hylian Shield"), "Hylian Shield")
+        received = dict(enumerate(["Magnesis (Hebra)", "Cryonis (Lake)", "Magnesis (Akkala)", "Magnesis (Hebra)"]))
+        runtime = SimpleNamespace(game=SimpleNamespace(item_map=mapping),
+                                  ap=SimpleNamespace(received_items=received, item_name=lambda name: name))
+        counts = [BotwClientRuntime._received_before(runtime, index, name) for index, name in received.items()]
+        self.assertEqual(counts, [0, 0, 1, 2])

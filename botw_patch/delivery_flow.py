@@ -269,8 +269,11 @@ def _cursor_delta(step: int, step_count: int) -> int:
     return 0x100 - step
 
 
-def compile_native_entries(mapping=None) -> tuple[list[NativeDeliveryEntry], dict[str, str]]:
+def compile_native_entries(mapping=None, *, regional_runes: bool = False
+                           ) -> tuple[list[NativeDeliveryEntry], dict[str, str]]:
     """Compile the action families supported by verified vanilla commands.
+    regional_runes: with the items of the world's regional_runes, which only the packs
+    of a seed with the option carry, so that the others keep their identity.
 
     Pouch actors, boolean flags and the vanilla GetDemo specialized path are
     supported. Bare counters remain rejected: changing a related GameData value
@@ -287,13 +290,14 @@ def compile_native_entries(mapping=None) -> tuple[list[NativeDeliveryEntry], dic
         if kind == "manual_prompt":
             unsupported[item_name] = "no automatic native action"
             continue
-        if kind in ("regional_rune", "rune_upgrade"):
-            # Named after a rune whose own entries give it: no entry of its own.
+        if kind in ("regional_rune", "rune_upgrade") and not regional_runes:
             continue
 
         stages = stage_count(mapping[item_name])
+        # A regional rune: the rune (its first copy, of any region), then nothing more.
         tiers = range(len(mapping[item_name]["delivery"]["actors"])) \
-            if kind == "progressive_actors" else range(stages) if stages else (None,)
+            if kind == "progressive_actors" else range(2) if kind == "regional_rune" \
+            else range(stages) if stages else (None,)
         for tier in tiers:
             plan: ItemDeliveryPlan = compile_delivery_plan(
                 item_name, received_before=0 if tier is None else tier,
@@ -324,8 +328,9 @@ def compile_native_entries(mapping=None) -> tuple[list[NativeDeliveryEntry], dic
     return entries, unsupported
 
 
-def delivery_catalog(mapping=None, *, binding_token: int | None = None) -> dict:
-    entries, unsupported = compile_native_entries(mapping)
+def delivery_catalog(mapping=None, *, binding_token: int | None = None,
+                     regional_runes: bool = False) -> dict:
+    entries, unsupported = compile_native_entries(mapping, regional_runes=regional_runes)
     items: dict[str, dict] = {}
     for entry in entries:
         item = items.setdefault(entry.item_name, {"variants": {}})
@@ -549,11 +554,12 @@ def require_champion_grant_donor(raw: bytes) -> None:
 def patch_delivery_flow(data: bytes, guard_donor: bytes, capacity_donor: bytes,
                         full_donor: bytes, grant_donor: bytes,
                         special_donor: bytes,
-                        mapping=None, *, quiet: bool = False) -> tuple[bytes, list[str]]:
+                        mapping=None, *, quiet: bool = False,
+                        regional_runes: bool = False) -> tuple[bytes, list[str]]:
     """Append one guarded entry per supported native delivery step: the
     steps with the game's window to Demo007_1, or, with `quiet`, all others
     (silent twins, steps without a window) to QUIET_FLOW (see host_of)."""
-    specs, unsupported = compile_native_entries(mapping)
+    specs, unsupported = compile_native_entries(mapping, regional_runes=regional_runes)
     host = QUIET_FLOW if quiet else FLOW_NAME
     specs = [spec for spec in specs if host_of(spec) == host]
     _require_donors(guard_donor, capacity_donor, full_donor, grant_donor,
@@ -804,8 +810,9 @@ def patch_delivery_flow(data: bytes, guard_donor: bytes, capacity_donor: bytes,
                     "FlagName": DOWNLOAD_FLAG, "IsWaitFinish": True}, settle)
             elif mutation.kind in (MutationKind.TRAP, MutationKind.TRAP_SPENT,
                                    MutationKind.NATIVE_TRAP, MutationKind.DROPPED,
-                                   MutationKind.SELECT_IF_NONE, MutationKind.REGISTER_HORSE):
-                # TRAP: after the guard (above); SPENT: no effect; NATIVE_TRAP:
+                                   MutationKind.SELECT_IF_NONE, MutationKind.REGISTER_HORSE,
+                                   MutationKind.ALREADY_OWNED):
+                # TRAP: after the guard (above); SPENT, ALREADY_OWNED: no effect; NATIVE_TRAP:
                 # played by the client once it has seen the commit; DROPPED and
                 # REGISTER_HORSE: done by the client before the commit;
                 # SELECT_IF_NONE: asked by the client after the commit.

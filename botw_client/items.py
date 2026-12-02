@@ -216,6 +216,14 @@ def stage_count(entry: dict) -> int | None:
     return len(delivery["stages"]) if delivery["kind"] == "staged" else None
 
 
+def delivery_key(mapping: dict[str, dict], item_name: str) -> str:
+    """The name a received item is counted under for its delivery: a regional rune
+    (regional_runes) under its rune's own item, every region together, so that only
+    its first copy gives the rune; any other item under its own name."""
+    delivery = mapping.get(item_name, {}).get("delivery", {})
+    return delivery["rune"] if delivery.get("kind") == "regional_rune" else item_name
+
+
 def progressive_index(item_name: str, received_before: int, size: int) -> int:
     """Select the next piece; duplicate overflow is idempotently capped."""
     if item_name not in load_item_map():

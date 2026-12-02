@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .backend import DeliveryCommand, DeliveryCoordinator, DeliveryStatus
 from .compatibility import CLIENT_SCHEMAS
-from .items import TRIFORCE_PIECE, triforce_line
+from .items import TRIFORCE_PIECE, delivery_key, triforce_line
 from .game import BotwGame, GameNotReady, game_starting
 from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, SCHEMA_LOCATION_COUNTS,
                         load_targets, tower_activation_flag)
@@ -892,9 +892,12 @@ class BotwClientRuntime:
             f" (every {BORDER_SECONDS} s asked)"))
 
     def _received_before(self, index: int, name: str) -> int:
+        # A regional rune counts the copies of its rune of every region (items.delivery_key).
+        item_map = getattr(getattr(self, "game", None), "item_map", None) or {}
+        key = delivery_key(item_map, name)
         return sum(
             1 for prior_index, prior in self.ap.received_items.items()
-            if prior_index < index and self.ap.item_name(prior) == name)
+            if prior_index < index and delivery_key(item_map, self.ap.item_name(prior)) == key)
 
     def _has_save_ledger(self) -> bool:
         # Test doubles predating the optional fallback represent the ledger
@@ -1596,7 +1599,10 @@ class BotwClientRuntime:
         if shrines:
             out.append(("shrines cleared", sum(bool(n and n.endswith(" Shrine")) for n in known), shrines))
         if runes:
-            out.append(("runes", len(received & set(RUNE_NAMES)), len(RUNE_NAMES)))
+            # A regional rune counts as its rune, whichever its region.
+            item_map = getattr(getattr(self, "game", None), "item_map", None) or {}
+            owned = {delivery_key(item_map, name) for name in received if name}
+            out.append(("runes", len(owned & set(RUNE_NAMES)), len(RUNE_NAMES)))
         if sword:
             out.append(("Master Sword", int("Master Sword" in received), 1))
         pieces = int(slot_data.get("sanctum_triforce_pieces", 0))

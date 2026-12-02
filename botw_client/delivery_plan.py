@@ -1,7 +1,7 @@
 """Compile AP item definitions into resumable native delivery steps."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from .items import load_item_map, progressive_index, stage_delivery
@@ -54,6 +54,9 @@ class MutationKind(str, Enum):
     # The pouch was full: the client created the item at Link's feet
     # (botw_client/item_drop.py); the entry only commits.
     DROPPED = "dropped"
+    # regional_runes: a rune received again for another region, which the game
+    # has already (the client's mask lets it work there): the entry only commits.
+    ALREADY_OWNED = "already_owned"
     # A bundle of arrows by the game's get window with IsInvalidOpenPouch on,
     # as Riju gives her bomb arrows (Electric_Relic): off, the window says
     # "0 arrows" and gives none (measured). Its silent twin: INCREASE_PORCH.
@@ -168,6 +171,19 @@ def compile_delivery_plan(item_name: str, received_before: int = 0,
     entry = mapping.get(item_name)
     if entry is None:
         raise KeyError(f"AP item missing from the item map: {item_name}")
+    regional = entry["delivery"]["kind"]
+    if regional == "regional_rune":
+        # The first copy of a rune, whichever its region, gives the rune as its
+        # own item does (received_before counts the copies of every region:
+        # runtime._received_before); the next ones give nothing more.
+        rune = entry["delivery"]["rune"]
+        if received_before == 0:
+            return replace(compile_delivery_plan(rune, 0, mapping), item_name=item_name)
+        return ItemDeliveryPlan(item_name, (DeliveryStep((
+            DeliveryMutation(MutationKind.ALREADY_OWNED, rune, 1),)),))
+    if regional == "rune_upgrade":
+        # Purah's "+": its progressive rune's second copy.
+        return replace(compile_delivery_plan(entry["delivery"]["rune"], 1, mapping), item_name=item_name)
     # A staged item (Remote Bomb, then Remote Bomb+): the stage of this copy.
     delivery = stage_delivery(entry, received_before)
     kind = delivery["kind"]
