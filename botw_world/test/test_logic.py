@@ -107,6 +107,8 @@ class TestClassification(LogicTestBase):
         # Archipelago's rule (docs/world api.md): an item a rule names must be
         # progression; and one no rule names is not, or balancing hurries it early.
         named = set().union(*(required_items(row) for row in LOCATIONS))
+        # regional_runes names them in the runes' place.
+        named |= self.world.item_name_groups["Regional Runes"]
         progression = {row["name"] for row in ITEMS if row.get("progression")}
         self.assertEqual(progression, {name for name in named if not name.startswith("Freed - ")})
 

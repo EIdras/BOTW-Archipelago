@@ -69,7 +69,8 @@ def validate_item_map(items_path: Path = ITEMS_JSON,
     allowed = {"actors", "progressive_actors", "staged", "flags", "rune", "counter",
                "counter_at_least", "getdemo_actor", "champion_actor", "champion_upgrade",
                "manual_prompt", "trap",
-               "native_trap", "arrows", "cook", "pouch_slot", "horse", "map", "sensor"}
+               "native_trap", "arrows", "cook", "pouch_slot", "horse", "map", "sensor",
+               "regional_rune", "rune_upgrade"}
     from .gamedata_table import load
     gamedata = load()
     flag_types = {flag_name: kind for kind, flag_name in gamedata.values()}
@@ -166,6 +167,16 @@ def validate_item_map(items_path: Path = ITEMS_JSON,
         elif kind == "native_trap":
             if delivery.get("effect") not in NATIVE_EFFECTS or not delivery.get("text"):
                 raise ItemMapError(f"{name}: a native trap needs a known effect and a text")
+        elif kind in ("regional_rune", "rune_upgrade"):
+            # regional_runes: a rune that works in one region, or Purah's upgrade of
+            # one (botw_world REGIONAL_RUNES, RUNE_UPGRADES), named after the rune's
+            # own item. No seed asks for them yet: the world gives them client schema 24.
+            rune = mapping.get(delivery.get("rune"), {}).get("delivery", {})
+            staged = rune.get("kind") == "staged"
+            if not (staged or kind == "regional_rune" and rune.get("kind") == "rune"):
+                raise ItemMapError(f"{name}: not a rune of the item map: {delivery.get('rune')}")
+            if kind == "regional_rune" and not delivery.get("region"):
+                raise ItemMapError(f"{name}: a regional rune needs its region")
         elif kind in ("counter", "counter_at_least"):
             flag = delivery.get("flag")
             if flag_types.get(flag) != delivery.get("type"):

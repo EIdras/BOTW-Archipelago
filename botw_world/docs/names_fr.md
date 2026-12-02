@@ -531,3 +531,65 @@ Archipelago affiche les noms anglais du jeu. Voici leurs équivalents dans le je
 | Mighty Simmered Fruit | Chutney de fruits robusto |
 | 20 Bomb Arrows | 20 flèches explosives |
 | Triforce Piece | Fragment de Triforce |
+| Magnesis (Akkala) | Polaris (Tour d'Akkala) |
+| Magnesis (Central) | Polaris (Tour de la plaine) |
+| Magnesis (Dueling Peaks) | Polaris (Tour des monts Géminés) |
+| Magnesis (Eldin) | Polaris (Tour d'Ordinn) |
+| Magnesis (Faron) | Polaris (Tour de Firone) |
+| Magnesis (Gerudo) | Polaris (Tour Gerudo) |
+| Magnesis (Great Plateau) | Polaris (Tour du Prélude) |
+| Magnesis (Hateno) | Polaris (Tour d'Elimith) |
+| Magnesis (Hebra) | Polaris (Tour d'Hébra) |
+| Magnesis (Lake) | Polaris (Tour du lac) |
+| Magnesis (Lanayru) | Polaris (Tour de Lanelle) |
+| Magnesis (Ridgeland) | Polaris (Tour des collines) |
+| Magnesis (Tabantha) | Polaris (Tour de Tabanta) |
+| Magnesis (Wasteland) | Polaris (Tour des landes sauvages) |
+| Magnesis (Woodland) | Polaris (Tour sylvestre) |
+| Remote Bomb (Akkala) | Bombes à distance (Tour d'Akkala) |
+| Remote Bomb (Central) | Bombes à distance (Tour de la plaine) |
+| Remote Bomb (Dueling Peaks) | Bombes à distance (Tour des monts Géminés) |
+| Remote Bomb (Eldin) | Bombes à distance (Tour d'Ordinn) |
+| Remote Bomb (Faron) | Bombes à distance (Tour de Firone) |
+| Remote Bomb (Gerudo) | Bombes à distance (Tour Gerudo) |
+| Remote Bomb (Great Plateau) | Bombes à distance (Tour du Prélude) |
+| Remote Bomb (Hateno) | Bombes à distance (Tour d'Elimith) |
+| Remote Bomb (Hebra) | Bombes à distance (Tour d'Hébra) |
+| Remote Bomb (Lake) | Bombes à distance (Tour du lac) |
+| Remote Bomb (Lanayru) | Bombes à distance (Tour de Lanelle) |
+| Remote Bomb (Ridgeland) | Bombes à distance (Tour des collines) |
+| Remote Bomb (Tabantha) | Bombes à distance (Tour de Tabanta) |
+| Remote Bomb (Wasteland) | Bombes à distance (Tour des landes sauvages) |
+| Remote Bomb (Woodland) | Bombes à distance (Tour sylvestre) |
+| Stasis (Akkala) | Cinetis (Tour d'Akkala) |
+| Stasis (Central) | Cinetis (Tour de la plaine) |
+| Stasis (Dueling Peaks) | Cinetis (Tour des monts Géminés) |
+| Stasis (Eldin) | Cinetis (Tour d'Ordinn) |
+| Stasis (Faron) | Cinetis (Tour de Firone) |
+| Stasis (Gerudo) | Cinetis (Tour Gerudo) |
+| Stasis (Great Plateau) | Cinetis (Tour du Prélude) |
+| Stasis (Hateno) | Cinetis (Tour d'Elimith) |
+| Stasis (Hebra) | Cinetis (Tour d'Hébra) |
+| Stasis (Lake) | Cinetis (Tour du lac) |
+| Stasis (Lanayru) | Cinetis (Tour de Lanelle) |
+| Stasis (Ridgeland) | Cinetis (Tour des collines) |
+| Stasis (Tabantha) | Cinetis (Tour de Tabanta) |
+| Stasis (Wasteland) | Cinetis (Tour des landes sauvages) |
+| Stasis (Woodland) | Cinetis (Tour sylvestre) |
+| Cryonis (Akkala) | Cryonis (Tour d'Akkala) |
+| Cryonis (Central) | Cryonis (Tour de la plaine) |
+| Cryonis (Dueling Peaks) | Cryonis (Tour des monts Géminés) |
+| Cryonis (Eldin) | Cryonis (Tour d'Ordinn) |
+| Cryonis (Faron) | Cryonis (Tour de Firone) |
+| Cryonis (Gerudo) | Cryonis (Tour Gerudo) |
+| Cryonis (Great Plateau) | Cryonis (Tour du Prélude) |
+| Cryonis (Hateno) | Cryonis (Tour d'Elimith) |
+| Cryonis (Hebra) | Cryonis (Tour d'Hébra) |
+| Cryonis (Lake) | Cryonis (Tour du lac) |
+| Cryonis (Lanayru) | Cryonis (Tour de Lanelle) |
+| Cryonis (Ridgeland) | Cryonis (Tour des collines) |
+| Cryonis (Tabantha) | Cryonis (Tour de Tabanta) |
+| Cryonis (Wasteland) | Cryonis (Tour des landes sauvages) |
+| Cryonis (Woodland) | Cryonis (Tour sylvestre) |
+| Remote Bomb+ | Bombes à distance + |
+| Stasis+ | Cinetis + |

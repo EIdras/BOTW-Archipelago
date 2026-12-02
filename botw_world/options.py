@@ -209,6 +209,18 @@ class BikeAnywhere(Toggle):
     display_name = "Master Cycle Zero Anywhere"
 
 
+class RegionalRunes(Toggle):
+    """Each of the four runes (Magnesis, Remote Bomb, Stasis, Cryonis) is an item per
+    region, "Magnesis (Hebra)", which makes it work in that region only: the 14 regions of
+    the towers' maps and the Great Plateau, a shrine or a Divine Beast in the region of its
+    entrance, Hyrule Castle in Central's. 56 more items. Purah's upgrades, "Remote Bomb+"
+    and "Stasis+", work wherever their rune does."""
+    display_name = "Regional Runes"
+    # Hidden until the game refuses a rune outside its regions: no client plays it yet
+    # (client schema 24).
+    visibility = Visibility.none
+
+
 class CutsceneSkip(Choice):
     """How cutscenes play.
     off: as in the game.
@@ -534,6 +546,7 @@ class BotwOptions(PerGameCommonOptions):
     region_lock: RegionLock
     map_travel_points: MapTravelPoints
     bike_anywhere: BikeAnywhere
+    regional_runes: RegionalRunes
     cutscene_skip: CutsceneSkip
     spirit_orbs: SpiritOrbs
     heart_containers: HeartContainers

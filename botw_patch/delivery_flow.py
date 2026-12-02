@@ -287,6 +287,9 @@ def compile_native_entries(mapping=None) -> tuple[list[NativeDeliveryEntry], dic
         if kind == "manual_prompt":
             unsupported[item_name] = "no automatic native action"
             continue
+        if kind in ("regional_rune", "rune_upgrade"):
+            # Named after a rune whose own entries give it: no entry of its own.
+            continue
 
         stages = stage_count(mapping[item_name])
         tiers = range(len(mapping[item_name]["delivery"]["actors"])) \

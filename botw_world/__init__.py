@@ -15,7 +15,7 @@ from rule_builder.rules import And, CanReachRegion, Has, HasAll, HasAny, HasFrom
 
 from .catalog import (BOSSES, CHESTS, EXTRA_FILLER, FILLER, GAME, GENTLE_REGIONS, GOAL_LOCATION, INNER_REGIONS, ITEMS, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS,
                       TRIFORCE_PIECE,
-                      NEIGHBOURS,
+                      NEIGHBOURS, REGIONAL_RUNES, RUNE_UPGRADES, regional_rune,
                       OFFERINGS, OPEN_BORDERS, ORBS_PER_TRADE, QUESTS, SIDE_QUEST_ITEMS, TRAPS, TRAVEL_SHRINES, TRAVEL_TERMINALS, WEAPON_LEVELS, WORLD_VERSION, categories,
                       map_keys, requirements)
 from .options import ELEMENTAL_TRAPS, OPTION_GROUPS, PRESETS, BotwOptions, ChestSanity, EarlyMap, HeartContainers, SpiritOrbs, StaminaVessels, TowerMaps, WeaponOrder
@@ -87,7 +87,8 @@ class BotwWorld(World):
                            **{row["name"]: row["id"] for row in OFFERINGS},
                            **{row["name"]: row["id"] for row in BOSSES}}
     item_name_groups = {"Runes": {"Magnesis", "Progressive Remote Bomb", "Progressive Stasis", "Cryonis"},
-                        "Weapons": set(WEAPON_LEVELS), "Maps": set(MAPS.values())}
+                        "Weapons": set(WEAPON_LEVELS), "Maps": set(MAPS.values()),
+                        "Regional Runes": {row["name"] for row in ITEMS if "Regional Rune" in row.get("category", ())}}
     # Universal Tracker shows as "glitched" (out of logic, but possible) what this
     # item, which only it gives itself, would reach: a region without its map.
     glitches_item_name = "Region Without Its Map"
@@ -138,11 +139,14 @@ class BotwWorld(World):
     SLOT_OPTIONS = ("goal", "goal_shrines", "goal_triforce_pieces", "sanctum_triforce_pieces",
                     "sanctum_divine_beasts", "sanctum_shrines",
                     "sanctum_master_sword", "sanctum_runes", "beedle_shop_items", "stall_items", "tower_maps",
-                    "towers_need_maps", "region_lock", "map_travel_points", "bike_anywhere",
+                    "towers_need_maps", "region_lock", "map_travel_points", "bike_anywhere", "regional_runes",
                     "cutscene_skip", "spirit_orbs", "heart_containers", "stamina_vessels", "statue_offerings", "chest_sanity", "shrine_chest_items", "korok_sanity", "korok_count",
                     "sanity_regions", "chest_areas",
                     "side_quest_sanity", "shrine_quest_sanity", "boss_sanity", "progressive_horse",
                     "master_mode")
+    # regional_runes: the regions a rune is an item of (catalog.regional_rune).
+    RUNE_REGIONS = tuple(sorted({row["name"][:-1].split(" (")[1] for row in ITEMS
+                                 if "Regional Rune" in row.get("category", ())}))
     # The region each map opens: {item: region}.
     MAP_REGIONS = {item: region for region, item in MAPS.items()}
     # Whether Universal Tracker regenerates the world from the slot data (generate_early). It never
@@ -359,9 +363,13 @@ class BotwWorld(World):
         return And(*parts) if len(parts) > 1 else parts[0] if parts else rule
 
     def needs(self, row) -> tuple:
-        """A location's requirements(); with spirit_orbs on vanilla_statues, its
-        heart containers are the Spirit Orbs the statues trade for them."""
+        """A location's requirements(); with regional_runes, its runes those of its
+        region; with spirit_orbs on vanilla_statues, its heart containers are the
+        Spirit Orbs the statues trade for them."""
         groups = requirements(row)
+        if self.options.regional_runes:
+            groups = tuple((tuple(regional_rune(name, row["region"]) if name in REGIONAL_RUNES else name
+                                  for name in names), count) for names, count in groups)
         if self.options.spirit_orbs != SpiritOrbs.option_vanilla_statues:
             return groups
         return tuple((("Spirit Orb",), count * ORBS_PER_TRADE) if names == ("Heart Container",) else (names, count)
@@ -385,10 +393,14 @@ class BotwWorld(World):
         # Ganon's sanctum, sealed in game until these are met (botw_patch/ganon_gate.py).
         ganon = self.multiworld.get_location(GOAL_LOCATION, player)
         needed = (["Master Sword"] if options.sanctum_master_sword else []) + (
-            sorted(self.item_name_groups["Runes"]) if options.sanctum_runes else [])
+            sorted(self.item_name_groups["Runes"]) if options.sanctum_runes and not options.regional_runes else [])
         parts = [self.rule(self.needs(next(r for r in LOCATIONS if r["name"] == GOAL_LOCATION)))]
         if needed:
             parts.append(HasAll(*needed))
+        if options.sanctum_runes and options.regional_runes:
+            # The game counts a rune received, whichever its region.
+            parts += [HasAny(*(regional_rune(rune, region) for region in self.RUNE_REGIONS))
+                      for rune in sorted(REGIONAL_RUNES)]
         if options.sanctum_divine_beasts.value:
             parts.append(HasFromList(*beasts, count=options.sanctum_divine_beasts.value))
         if options.sanctum_shrines.value:
@@ -480,6 +492,12 @@ class BotwWorld(World):
         # progressive_horse: four Progressive Horses, the last two Epona and the Master Cycle Zero.
         for name in (("Epona", "Master Cycle Zero") if self.options.progressive_horse else ("Progressive Horse",)):
             del counts[name]
+        if self.options.regional_runes:
+            # Each rune once per region, the upgrades on their own.
+            for rune in REGIONAL_RUNES:
+                del counts[rune]
+                counts.update({regional_rune(rune, region): 1 for region in self.RUNE_REGIONS})
+            counts.update({name: 1 for name in RUNE_UPGRADES.values()})
         hearts, vessels = self.options.heart_containers.value, self.options.stamina_vessels.value
         counts["Heart Container"], counts["Stamina Vessel"] = hearts, vessels
         # The trades left before the game's most, 30 hearts and 3 stamina wheels, 20 orbs at most.
@@ -516,6 +534,15 @@ class BotwWorld(World):
                 raise OptionError(f"{self.player_name}: statue_offerings at {len(self.offerings)} needs {short} "
                                   "more locations that may hold progression: lower it, or turn on "
                                   "korok_progression, chest_progression, quest_progression or boss_progression")
+        if self.options.regional_runes and not self.regenerated:
+            # 60 runes, progression, which no excluded location holds.
+            short = max(len(pool) - capacity,
+                        sum(1 for item in pool if item.advancement or item.useful) - (capacity - excluded))
+            if short > 0:
+                raise OptionError(f"{self.player_name}: regional_runes needs {short} more locations that may "
+                                  "hold progression: turn on chest_progression, korok_progression, "
+                                  "quest_progression or boss_progression, or with korok_progression, raise "
+                                  "korok_count or lower korok_local_filler")
         if len(pool) > capacity:
             if self.options.spirit_orbs == SpiritOrbs.option_vanilla_statues:
                 raise OptionError(f"{self.player_name}: spirit_orbs on vanilla_statues needs "
@@ -684,6 +711,7 @@ class BotwWorld(World):
         #     nor refuses in a Normal mode save.
         # 23: the Triforce Pieces (the triforce goal, or the sanctum asks for them), which one of 22
         #     can neither give nor count.
+        # 24: regional_runes, a rune per region, which one of 23 neither gives nor refuses elsewhere.
         # World schema 7: the Koroks among the locations; 8: then the quests; 9: then the offerings;
         # 10: then the bosses; 11: then the Master Mode chests.
         # stall_locations: the stalls drawn by the seed, for Universal Tracker.
@@ -692,7 +720,7 @@ class BotwWorld(World):
         # travel_shrines: with map_travel_points, the shrine each map opens and its terminal's flag.
         elemental = self.options.trap_percentage.value and any(
             self.options.trap_weights.value.get(name, 0) for name in ELEMENTAL_TRAPS)
-        client = 23 if self.triforce_pieces() else 22 if self.master_chests else 21 if elemental else 20 if self.options.extra_filler else 19 if self.options.bonus_items \
+        client = 24 if self.options.regional_runes else 23 if self.triforce_pieces() else 22 if self.master_chests else 21 if elemental else 20 if self.options.extra_filler else 19 if self.options.bonus_items \
             else 18 if self.options.progressive_horse \
             else 17 if self.bosses else 16 if self.offerings \
             else 15 if self.quests else 14 if self.options.korok_sanity else 13 if self.options.chest_sanity \

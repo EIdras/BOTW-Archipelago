@@ -191,6 +191,19 @@ TRAVEL_TERMINALS = {shrine: f"MainField_DgnObj_EntranceTerminal_A_01_{hash_id}" 
 }.items()}
 # A region inside another's area, entered from it: Ganon's sanctum stands in Central's.
 INNER_REGIONS = {"Hyrule Castle": "Central"}
+# regional_runes: each rune an item per region of the towers' areas and the Plateau
+# (SANITY_REGIONS), which works in that region only: {rune of RUNES: its regional name}.
+REGIONAL_RUNES = {"Magnesis": "Magnesis", "Progressive Remote Bomb": "Remote Bomb",
+                  "Progressive Stasis": "Stasis", "Cryonis": "Cryonis"}
+# Purah's upgrades, which then work wherever their rune does: {progressive rune: upgrade}.
+RUNE_UPGRADES = {"Progressive Remote Bomb": "Remote Bomb+", "Progressive Stasis": "Stasis+"}
+
+
+def regional_rune(rune: str, region: str) -> str:
+    """The item of rune (one of RUNES) that works in a location's region; a shrine's
+    or a Divine Beast's is its entrance's, the sanctum's Central's."""
+    region = INNER_REGIONS.get(region, region)
+    return f"{REGIONAL_RUNES[rune]} ({region})"
 
 
 def categories(row: dict) -> set[str]:
@@ -374,7 +387,17 @@ def _check_bosses() -> None:
             raise ValueError(f"{row['name']}: unknown region or song, or a requirement")
 
 
+
+def _check_regional_runes() -> None:
+    """Every rune has an item in each region a location may be in, and nothing more."""
+    names = {row["name"] for row in ITEMS if "Regional Rune" in row.get("category", ())}
+    regions = {row["region"] for row in [*LOCATIONS, *CHESTS, *MASTER_CHESTS, *KOROKS, *QUESTS, *BOSSES]}
+    if names != {regional_rune(rune, region) for rune in RUNES for region in regions}             or not set(RUNE_UPGRADES.values()) <= {row["name"] for row in ITEMS}:
+        raise ValueError("the regional runes are not one per rune and region")
+
+
 _check_logic()
+_check_regional_runes()
 _check_weapons()
 _check_chests()
 _check_koroks()

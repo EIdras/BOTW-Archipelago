@@ -130,6 +130,12 @@ def item_fr(names: Names, entry: dict) -> str:
         actors = [stage.get("actor") or (stage.get("flag") or stage["writes"][0][0]).removeprefix("IsGet_")
                   for stage in delivery["stages"]]
         return " → ".join(names.actor(a) for a in actors) + " (progressif)"
+    if delivery.get("kind") == "regional_rune":
+        # A rune that works in one region: the region named after its tower, as the maps are.
+        return f"{names.actor(entry['display_actor'])} ({names.place(delivery['region'] + ' Tower')})"
+    if delivery.get("kind") == "rune_upgrade":
+        # Purah's "+" of a rune, as the game names it.
+        return names.actor(entry["display_actor"] + "Lv2")
     if delivery.get("kind") == "map":
         # A region's map: its tower's name, as the game's map shows it.
         return f"Carte ({names.place(name[:-len(' Map')] + ' Tower')})"
