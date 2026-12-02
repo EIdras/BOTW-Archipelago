@@ -222,6 +222,7 @@ def build(content: Path, rpx: Path, report: Path, slot: int, output: Path, *,
                                   tower_maps=bool(slot_data.get("slot_data", {}).get("tower_maps")),
                                   bike_anywhere=bool(slot_data.get("slot_data", {}).get("bike_anywhere")),
                                   cutscene_skip=bool(cutscene_mode),
+                                  regional_runes=bool(slot_data.get("slot_data", {}).get("regional_runes")),
                                   mem2_end=mem2_end)
         game = resources.game_files(content)
         if layers:

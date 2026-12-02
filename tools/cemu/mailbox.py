@@ -532,6 +532,11 @@ class Cave:
         self.hold_passes = version_addr + 9336
         self.hold_seen = version_addr + 9340
         self.hold_closed = version_addr + 9344
+        # The regional runes (botw_patch/regional_runes.py), after them: only in the
+        # packs of a seed with regional_runes.
+        self.rune_magic = version_addr + 9348
+        self.rune_mask = version_addr + 9352
+        self.rune_refused = version_addr + 9356
         # The twelve levels of the call chain, probed at once.
         # Each level: N, r3, r4, r5, r6, r7, Lr -- 7 words.
         self.lvl0 = version_addr + 8568
@@ -1195,6 +1200,30 @@ class Cave:
         return bool((not passes
                      or self.p.write(self.hold_index, (int(index) & 0xFFFFFFFF).to_bytes(4, "big")))
                     and self.p.write(self.hold_passes, passes.to_bytes(4, "big")))
+
+    RUNE_MAGIC = 0x52474E31  # "RGN1", written by botw_patch/regional_runes.py
+
+    def regional_runes_ready(self):
+        """Has the loaded patch the regional runes' gate? (the magic word, as map_ready)"""
+        raw = self.p.read(self.rune_magic, 4)
+        return bool(raw) and len(raw) == 4 and be(raw) == self.RUNE_MAGIC
+
+    def set_rune_mask(self, mask):
+        """Refuse rune N where bit N of `mask` is set (0x02a2d814's N: 0 round bomb,
+        1 cube bomb, 2 Magnesis, 3 Stasis, 4 Cryonis); 0 refuses nothing. False on a
+        patch without the gate."""
+        if not self.regional_runes_ready():
+            return False
+        return bool(self.p.write(self.rune_mask, (int(mask) & 0xFFFFFFFF).to_bytes(4, "big")))
+
+    def rune_state(self):
+        """(mask, refusals counted), or None on a patch without the gate."""
+        if not self.regional_runes_ready():
+            return None
+        raw = self.p.read(self.rune_mask, 8)
+        if not raw or len(raw) != 8:
+            return None
+        return be(raw[:4]), be(raw[4:])
 
     def request_rune_selection(self, rune_type, timeout=1.0):
         """Have the game call 0x02A2D6D4(*(0x10463798), type).
