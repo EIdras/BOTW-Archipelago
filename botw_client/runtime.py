@@ -82,6 +82,8 @@ TRAVEL_WAITS = ("an entry running", "Link not in the world", "save guard unreada
 # region_lock: the sign at a closed region's border, read and written so often
 # (botw_client/region_border.py: the fog's timer and the message's passes run ahead).
 BORDER_SECONDS = 0.1
+# regional_runes: the rune gate's mask written from Link's region (botw_client/regional_runes.py).
+RUNE_SECONDS = 0.5
 STATE_PATH = DATA / "client-state.json"
 GOAL_LOCATION = "Defeat Calamity Ganon"
 STATE_SCHEMA = 3
@@ -338,6 +340,7 @@ class BotwClientRuntime:
         self._border_failure = None
         # PopTracker's UAT (_feed_loop): why Link's position cannot be read (logged once).
         self._feed_failure = None
+        self._rune_failure = None
         self._session_identity = None
         self._session_locations = None
         self.lease_error = None
@@ -762,6 +765,51 @@ class BotwClientRuntime:
                         pass
         finally:
             await server.close()
+
+    async def _rune_loop(self):
+        """regional_runes: the rune gate's mask from the runes received for Link's region
+        (botw_client/regional_runes.py), every RUNE_SECONDS; out of the MainField (a shrine, a
+        Divine Beast) the last region stands, kept with the state. A line in the journal on
+        entering a region, once a regional rune is received."""
+        from .region_border import FieldReader, load_areas
+        from .regional_runes import allowed, line, mask, regional_items
+        reader, written, told = None, None, None
+        while not self.stop_event.is_set() and self.game.cave:
+            await asyncio.sleep(RUNE_SECONDS)
+            slot = getattr(self.ap, "slot_data", None)
+            if (not self.native_delivery or not isinstance(slot, dict) or not slot.get("regional_runes")
+                    or not getattr(self.ap, "items_synchronized", False)):
+                continue
+            try:
+                cave = self.game.cave
+                if reader is None:
+                    process = self.game.process
+                    reader = FieldReader(lambda guest, size: process.read(cave.base + guest, size))
+                if self._border_areas is None:
+                    self._border_areas = await asyncio.to_thread(load_areas)
+                _kind, _name, field, position = await asyncio.to_thread(reader.where)
+                here = self._border_areas.region_at(position[0], position[2]) if field and position else None
+                if here and here != self.state.get("rune_region"):
+                    self.state["rune_region"] = here
+                    self.state_store.save()
+                region = self.state.get("rune_region")
+                received = [self.ap.item_name(item) for item in self.ap.received_items.values()]
+                value = mask(received, region, self.game.item_map)
+                if not await asyncio.to_thread(cave.set_rune_mask, value):
+                    continue                        # a pack without the gate
+                if value != written:
+                    self.log(f"regional runes: {region or 'no region yet'}, refused mask {value:#04x}")
+                    written = value
+                works = allowed(received, region, self.game.item_map)
+                if region and region != told and set(received) & set(regional_items(self.game.item_map)):
+                    self._journal_note(line(region, works))
+                    told = region
+            except Exception as exc:  # noqa: BLE001 - the runes must not stop the session
+                failure = f"{type(exc).__name__}: {exc}"
+                if failure != self._rune_failure:
+                    self.log(f"regional runes unavailable: {failure}")
+                    self._rune_failure = failure
+                await asyncio.sleep(5.0)
 
     def _make_border(self, slot):
         import zlib
@@ -2899,6 +2947,7 @@ class BotwClientRuntime:
         lease = asyncio.create_task(self._lease_loop(), name="BOTW shrine lease")
         border = asyncio.create_task(self._border_loop(), name="BOTW region border")
         feed = asyncio.create_task(self._feed_loop(), name="BOTW PopTracker feed")
+        runes = asyncio.create_task(self._rune_loop(), name="BOTW regional runes")
         try:
             while not self.stop_event.is_set() and self.game.cave:
                 if self.lease_error:
@@ -2973,6 +3022,11 @@ class BotwClientRuntime:
             feed.cancel()
             try:
                 await feed
+            except asyncio.CancelledError:
+                pass
+            runes.cancel()
+            try:
+                await runes
             except asyncio.CancelledError:
                 pass
             if self._reconnect_task:

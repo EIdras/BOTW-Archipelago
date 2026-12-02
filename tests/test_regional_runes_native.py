@@ -160,3 +160,45 @@ class DeliveryTests(unittest.TestCase):
                                   ap=SimpleNamespace(received_items=received, item_name=lambda name: name))
         counts = [BotwClientRuntime._received_before(runtime, index, name) for index, name in received.items()]
         self.assertEqual(counts, [0, 0, 1, 2])
+
+
+class MaskTests(unittest.TestCase):
+    """The mask the client writes: every rune but those received for Link's region."""
+
+    @classmethod
+    def setUpClass(cls):
+        from botw_client.items import load_item_map
+        cls.map = load_item_map()
+
+    def test_a_rune_works_only_in_the_regions_it_was_received_for(self):
+        from botw_client.regional_runes import REFUSABLE, allowed, mask
+        received = ["Magnesis (Hebra)", "Remote Bomb (Hebra)", "Cryonis (Lake)", "Stasis+", "Hylian Shield"]
+        self.assertEqual(REFUSABLE, 0b11111)
+        self.assertEqual(allowed(received, "Hebra", self.map), ["Magnesis (Hebra)", "Remote Bomb (Hebra)"])
+        self.assertEqual(mask(received, "Hebra", self.map), 1 << 3 | 1 << 4)      # Stasis, Cryonis refused
+        self.assertEqual(mask(received, "Lake", self.map), 0b01111)               # Cryonis alone
+        self.assertEqual(mask(received, "Akkala", self.map), REFUSABLE)
+        self.assertEqual(mask(received, None, self.map), REFUSABLE)               # no region known yet
+
+    def test_the_regions_are_those_of_the_towers_areas(self):
+        from botw_client.regional_runes import regional_items
+        from tools.map_regions import LOCATIONS
+        towers = {row["region"] for row in json_rows(LOCATIONS) if "Tower" in row["category"].split("|")}
+        self.assertEqual({region for _, region in regional_items(self.map).values()}, towers)
+
+    def test_the_line_names_the_runes_of_the_region(self):
+        from botw_client.regional_runes import line
+        self.assertEqual(line("Hebra", ["Magnesis (Hebra)", "Cryonis (Hebra)"]), "{1}Hebra{/}: Magnesis, Cryonis")
+        self.assertEqual(line("Lake", []), "{1}Lake{/}: no rune works here")
+
+    def test_the_client_plays_the_seeds_of_the_option(self):
+        from botw_client.compatibility import CLIENT_SCHEMAS
+        self.assertIn(24, CLIENT_SCHEMAS)
+        source = inspect.getsource(__import__("botw_client.runtime", fromlist=["x"]))
+        self.assertIn('asyncio.create_task(self._rune_loop(), name="BOTW regional runes")', source)
+        self.assertIn("runes.cancel()", source)
+
+
+def json_rows(path):
+    import json
+    return json.loads(Path(path).read_text(encoding="utf-8"))

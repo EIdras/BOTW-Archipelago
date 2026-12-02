@@ -15,8 +15,9 @@ from .locations import WORLD_SCHEMA
 # 13 the chests as locations, their AP items taken out of the pouch, 14 the Koroks as locations,
 # 15 the quests as locations, 16 the Goddess Statues' offerings as locations, 17 the field
 # bosses as locations, 18 the Progressive Horse, 19 the bonus items, 20 the extra filler,
-# 21 the elemental traps, 22 the Master Mode chests as locations.
-CLIENT_SCHEMAS = (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)
+# 21 the elemental traps, 22 the Master Mode chests as locations, 23 the Triforce Pieces,
+# 24 regional_runes (a rune per region, refused elsewhere).
+CLIENT_SCHEMAS = (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24)
 # The key of release.json that holds the statement.
 KEY = "plays"
 
