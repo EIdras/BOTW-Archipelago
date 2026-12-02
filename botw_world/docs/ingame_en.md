@@ -80,9 +80,9 @@ the items for sale there. Buying one checks its location.
 
 ## The sealed sanctum
 
-Until the seed's requirements are met, entering Ganon's sanctum sends Link back to its doors: a monk says the seal
+With the Ganon goal, until the seed's requirements are met, entering Ganon's sanctum sends Link back to its doors: a monk says the seal
 holds, and the journal says what is missing ("Sanctum sealed: 1/2 Divine Beasts freed, 3/4 runes"). The
-requirements are [options](en_Breath%20of%20the%20Wild.md#the-sealed-sanctum).
+requirements are [options](en_Breath%20of%20the%20Wild.md#the-sealed-sanctum); another goal leaves the sanctum open.
 
 <!-- ![The sanctum is sealed](../../docs/images/sanctum-sealed.jpg) -->
 

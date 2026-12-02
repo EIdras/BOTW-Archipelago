@@ -96,6 +96,6 @@ placement. The jokes stay where the fill put them. No rule names a weapon, so th
 own rules still decide what it takes. In a solo game the first sphere after the Great Plateau holds most of Hyrule:
 there the weapons are mixed, the weakest on the Plateau, the strongest behind the last items. Unless `anywhere`, an
 item rule set before the fill (`BotwWorld.set_rules`) also keeps the world's Master Sword off every location of its own
-Great Plateau: no other rule keeps it from the first items, since only Ganon's sanctum and My Hero ask for it. Another
+Great Plateau: no other rule keeps it from the first items, since only Ganon's sanctum (with the ganon goal) and My Hero ask for it. Another
 player's plateau, even a Breath of the Wild one, may still take it: ruling those out too fails about one fill in fifty
 with several Breath of the Wild players.

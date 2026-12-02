@@ -12,7 +12,8 @@ ELEMENTAL_TRAPS = ("Freeze", "Lightning Strike", "Fire")
 
 class Goal(Choice):
     """What finishes your game.
-    ganon: defeat Calamity Ganon, in Hyrule Castle's sanctum (see the Sanctum options).
+    ganon: defeat Calamity Ganon, in Hyrule Castle's sanctum (see the Sanctum options,
+    which only this goal has: with another, the sanctum is open).
     divine_beasts: free the four Divine Beasts.
     shrines: clear the number of shrines of Goal Shrines.
     triforce: receive the number of Triforce Pieces of Goal Triforce Pieces."""
@@ -41,8 +42,8 @@ class GoalTriforcePieces(Range):
 
 
 class TriforcePiecesExtra(Range):
-    """Triforce Pieces in the item pool beyond the most that Goal Triforce Pieces
-    or Sanctum: Triforce Pieces asks, in percent of it (50: 30 pieces for 20
+    """Triforce Pieces in the item pool beyond what Goal Triforce Pieces (triforce
+    goal) or Sanctum: Triforce Pieces (ganon goal) asks, in percent of it (50: 30 pieces for 20
     asked; rounded down). The pieces take the place of filler, in locations that may hold
     items needed to finish a game."""
     display_name = "Triforce Pieces Extra"
@@ -54,7 +55,8 @@ class TriforcePiecesExtra(Range):
 class SanctumDivineBeasts(Range):
     """Hyrule Castle's sanctum, where Ganon waits, stays sealed until this many
     Divine Beasts are freed (entering it sends Link back; the Archipelago journal
-    says what is missing). 0: not asked."""
+    says what is missing). 0: not asked. Every Sanctum option is ignored unless the
+    goal is ganon."""
     display_name = "Sanctum: Divine Beasts"
     range_start = 0
     range_end = 4
@@ -62,7 +64,8 @@ class SanctumDivineBeasts(Range):
 
 
 class SanctumShrines(Range):
-    """The sanctum stays sealed until this many shrines are cleared. 0: not asked."""
+    """The sanctum stays sealed until this many shrines are cleared. 0: not asked.
+    Only with the ganon goal."""
     display_name = "Sanctum: Shrines"
     range_start = 0
     range_end = 120
@@ -70,21 +73,23 @@ class SanctumShrines(Range):
 
 
 class SanctumMasterSword(Toggle):
-    """The sanctum stays sealed until the Master Sword is received."""
+    """The sanctum stays sealed until the Master Sword is received. Only with the
+    ganon goal."""
     display_name = "Sanctum: Master Sword"
     default = 1
 
 
 class SanctumRunes(Toggle):
     """The sanctum stays sealed until the four runes (Magnesis, Remote Bomb, Stasis,
-    Cryonis) are received."""
+    Cryonis) are received. Only with the ganon goal."""
     display_name = "Sanctum: Runes"
     default = 1
 
 
 class SanctumTriforcePieces(Range):
     """The sanctum stays sealed until this many Triforce Pieces are received
-    (see Triforce Pieces Extra). 0: not asked."""
+    (see Triforce Pieces Extra). 0: not asked. Ignored unless the goal is ganon: with
+    the triforce goal, Goal Triforce Pieces says how many pieces finish the game."""
     display_name = "Sanctum: Triforce Pieces"
     range_start = 0
     range_end = 300

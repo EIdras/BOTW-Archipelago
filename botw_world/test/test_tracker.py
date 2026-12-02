@@ -71,16 +71,21 @@ class TestRulesAreTheLogic(unittest.TestCase):
                     self.assertEqual(loc.access_rule(state), plain(row, state, 1, keys, towers), loc.name)
 
     def test_the_sanctum_and_the_goal_ask_what_the_options_say(self):
-        multiworld = generate(OPTIONS)
-        ganon = multiworld.get_location(GOAL_LOCATION, 1)
         goal_row = next(row for row in LOCATIONS if row["name"] == GOAL_LOCATION)
         beasts = [f"Freed - {r['name']}" for r in LOCATIONS if "Divine Beast" in categories(r)]
         shrines = [f"Cleared - {r['name']}" for r in LOCATIONS if "Shrine" in categories(r)]
+        multiworld = generate({**OPTIONS, "goal": "ganon"})
+        ganon = multiworld.get_location(GOAL_LOCATION, 1)
         for state in states(multiworld, 300):
             sanctum = (plain(goal_row, state, 1)
                        and state.has_all(["Master Sword", "Magnesis", "Progressive Remote Bomb", "Progressive Stasis", "Cryonis"], 1)
                        and state.has_from_list(beasts, 1, 3) and state.has_from_list(shrines, 1, 20))
             self.assertEqual(ganon.access_rule(state), sanctum)
+        # Another goal: the sanctum asks nothing.
+        multiworld = generate(OPTIONS)
+        ganon = multiworld.get_location(GOAL_LOCATION, 1)
+        for state in states(multiworld, 300):
+            self.assertEqual(ganon.access_rule(state), plain(goal_row, state, 1))
             self.assertEqual(multiworld.completion_condition[1](state), state.has_from_list(shrines, 1, 30))
 
     def test_explain_names_what_is_missing(self):

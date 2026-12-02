@@ -202,6 +202,14 @@ class BotwWorld(World):
             raise OptionError(f"{self.player_name}: shrine_chest_items needs Shrines in chest_areas")
         if self.options.map_travel_points and self.options.tower_maps == TowerMaps.option_vanilla:
             raise OptionError(f"{self.player_name}: map_travel_points needs the maps as items (tower_maps)")
+        if self.options.goal != self.options.goal.option_ganon:
+            # Ganon finishes nothing: his sanctum is not sealed, and asks for no Triforce Piece.
+            if self.options.sanctum_triforce_pieces.value:
+                logging.warning(f"{self.player_name}: sanctum_triforce_pieces ignored, the goal is not ganon")
+            for option in (self.options.sanctum_divine_beasts, self.options.sanctum_shrines,
+                           self.options.sanctum_master_sword, self.options.sanctum_runes,
+                           self.options.sanctum_triforce_pieces):
+                option.value = 0
         passed = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
         if not passed:
             return
@@ -309,8 +317,9 @@ class BotwWorld(World):
         goal.place_locked_item(BotwItem("Victory", ItemClassification.progression, None, self.player))
 
     def triforce_pieces(self) -> int:
-        """The Triforce Pieces of the pool: the most the triforce goal or the sanctum asks,
-        and triforce_pieces_extra percent more; none when neither asks."""
+        """The Triforce Pieces of the pool: what the triforce goal or the sanctum asks (only
+        the ganon goal has a sanctum, generate_early), and triforce_pieces_extra percent more;
+        none when neither asks."""
         asked = max(self.options.goal_triforce_pieces.value if self.options.goal == self.options.goal.option_triforce
                     else 0, self.options.sanctum_triforce_pieces.value)
         return asked + asked * self.options.triforce_pieces_extra.value // 100
@@ -709,7 +718,7 @@ class BotwWorld(World):
         # 19: bonus_items; 20: extra_filler; 21: the elemental traps, which one of 20 cannot play.
         # 22: master_mode, the Master Mode chests as locations, which one of 21 neither sees opened
         #     nor refuses in a Normal mode save.
-        # 23: the Triforce Pieces (the triforce goal, or the sanctum asks for them), which one of 22
+        # 23: the Triforce Pieces (the triforce goal, or the ganon goal's sanctum asks for them), which one of 22
         #     can neither give nor count.
         # 24: regional_runes, a rune per region, which one of 23 neither gives nor refuses elsewhere.
         # World schema 7: the Koroks among the locations; 8: then the quests; 9: then the offerings;

@@ -450,6 +450,33 @@ class TestTriforceSanctum(BotwTestBase):
             generate({"sanctum_triforce_pieces": 100})
 
 
+class TestSanctumOnlyWithGanon(BotwTestBase):
+    """Another goal than ganon ignores the sanctum's options: the sanctum is open."""
+    options = {"goal": "triforce", "goal_triforce_pieces": 20, "sanctum_triforce_pieces": 40,
+               "sanctum_divine_beasts": 4, "sanctum_shrines": 10, "triforce_pieces_extra": 0}
+
+    def test_the_goal_alone_counts_the_pieces(self) -> None:
+        self.assertEqual(sum(item.name == "Triforce Piece" for item in self.multiworld.itempool), 20)
+        slot = self.world.fill_slot_data()
+        self.assertEqual([slot[name] for name in ("sanctum_divine_beasts", "sanctum_shrines", "sanctum_master_sword",
+                                                  "sanctum_runes", "sanctum_triforce_pieces")], [0] * 5)
+
+    def test_ganon_is_open(self) -> None:
+        self.collect_all_but(["Triforce Piece", "Master Sword"])
+        self.assertTrue(self.multiworld.get_location(GOAL_LOCATION, self.player).can_reach(self.multiworld.state))
+        self.assertNotEqual(self.world.create_item("Master Sword").classification, ItemClassification.progression)
+
+    def test_a_warning_for_the_pieces(self) -> None:
+        with self.assertLogs(level="WARNING") as logs:
+            generate({"goal": "divine_beasts", "sanctum_triforce_pieces": 5})
+        self.assertIn("sanctum_triforce_pieces ignored", "\n".join(logs.output))
+        self.assertEqual(generate({"goal": "divine_beasts", "sanctum_triforce_pieces": 5}).worlds[1].triforce_pieces(), 0)
+
+    def test_tracker_keeps_an_older_seed(self) -> None:
+        world = generate({"goal": "triforce"}, passthrough={"goal": 3, "sanctum_triforce_pieces": 5}).worlds[1]
+        self.assertEqual(world.options.sanctum_triforce_pieces.value, 5)
+
+
 class TestChestAreas(BotwTestBase):
     options = {"chest_sanity": "ap_items", "chest_areas": ["Towns", "Hyrule Castle"]}
 
