@@ -22,6 +22,7 @@ from tools import build_native_from_source as native
 from tools.cemu.guest import MEM2_END
 from tools import build_resources_from_source as resources
 from botw_patch.game_files import GameFiles
+from botw_patch import triforce_aura
 from tools.build_resources_from_source import digest, encode
 
 RULES = (
@@ -218,15 +219,20 @@ def build(content: Path, rpx: Path, report: Path, slot: int, output: Path, *,
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         work = Path(temp)
         step(names[0])
+        game = resources.game_files(content)
+        if layers:
+            game = GameFiles(game.content, game.aoc, [layer["folder"] for layer in layers])
+        # The Triforce Piece's animated icon: its native patch only with its part (botw_patch/triforce_aura.py).
+        pieces = triforce_aura.goal(slot_data)
+        if pieces and triforce_aura.unusable(game) is not None:
+            pieces = 0
         native_dir = native.build(rpx, work / "native", resource_gate=resource_gate, event_gate=event_gate,
                                   tower_maps=bool(slot_data.get("slot_data", {}).get("tower_maps")),
                                   bike_anywhere=bool(slot_data.get("slot_data", {}).get("bike_anywhere")),
                                   cutscene_skip=bool(cutscene_mode),
                                   regional_runes=bool(slot_data.get("slot_data", {}).get("regional_runes")),
+                                  triforce_aura=pieces,
                                   mem2_end=mem2_end)
-        game = resources.game_files(content)
-        if layers:
-            game = GameFiles(game.content, game.aoc, [layer["folder"] for layer in layers])
         resource_dir = resources.build(game, work / "resources", binding_token=binding["token"],
                                        shops=shops, status=slot_data, progress=step)
         nm = json.loads((native_dir / "manifest.json").read_text(encoding="utf-8"))

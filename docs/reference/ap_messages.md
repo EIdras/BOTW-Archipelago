@@ -125,7 +125,7 @@ without committing stops the client (possible mutation).
   fairies, materials, heart containers, stamina vessels and rupees. The Triforce Piece too: a key item of its own,
   the Spirit Orb's actor under another name (`botw_patch/triforce_piece.py`), with the paraglider's high-grade window
   and fanfare (ActorInfo tag `ApplyHighGradeGetDemo`, the orb's is `ApplyDeluxeGetDemo`); its journal line carries the count
-  ("37 of 100") that the game's window has not.
+  ("37 of 100") that the game's window has not. Its icon is animated ([triforce_icon.md](triforce_icon.md)).
 - **Champions' abilities**: the game's own window (`GetDemo<ShowGetDemoDialogByName>`, a special presentation), at its
   vanilla place in the entry: inventory, equipment, window, flag. An ability's second copy is its "+", the Champions'
   Ballad's power: in the same window's entry, the base ability is deleted, then the DLC one (`Obj_DLC_HeroSoul_*`)

@@ -10,6 +10,7 @@ executable, the same in the European, American and Japanese versions.
 | [shops.md](shops.md) | Beedle's shops and the village stalls as Archipelago locations |
 | [death_link.md](death_link.md) | DeathLink: how Link is killed, and how a real death is recognized |
 | [traps.md](traps.md) | The twelve traps: what each does in the game, how the items are delivered, how to add one |
+| [triforce_icon.md](triforce_icon.md) | The Triforce Piece's animated inventory icon: the aura items' tables, the part, the goal's effect |
 | [item_catalog.md](item_catalog.md) | The item pool and what each item does in the game |
 | [poptracker.md](poptracker.md) | The PopTracker pack: the game's map, the logic, auto-tracking |
 

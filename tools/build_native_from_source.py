@@ -43,13 +43,15 @@ def encode(data):
 
 
 def generate(*, resource_gate=False, event_gate=False, tower_maps=False, bike_anywhere=False,
-             cutscene_skip=False, regional_runes=False, mem2_end=MEM2_END):
+             cutscene_skip=False, regional_runes=False, triforce_aura=0, mem2_end=MEM2_END):
     """Pure native assembly generation; no dump, candidate or Cemu access.
     tower_maps: the seed's maps are items, the towers' icons read APTower_NN
     (tools/build_tower_maps_native.py; the map opening's fallback is in every pack).
     bike_anywhere: the Master Cycle Zero anywhere outdoors (botw_patch/bike_anywhere.py).
     cutscene_skip: cutscenes skipped with + alone, from a first game on (botw_patch/cutscene_skip.py).
     regional_runes: the rune gate refuses the runes of a mask the client writes (botw_patch/regional_runes.py).
+    triforce_aura: the Triforce Piece as an aura item, its effect lit from this many pieces
+    (botw_patch/triforce_aura.py; the seed pack adds its part to the screens, always with it).
     The weather hold of the Downpour trap is in every pack (tools/build_weather_native.py),
     and so is the center message hold of the regions' border (tools/build_center_hold_native.py),
     and Revali's Gale's paraglider check (tools/build_gale_glide_native.py).
@@ -97,6 +99,9 @@ def generate(*, resource_gate=False, event_gate=False, tower_maps=False, bike_an
     if regional_runes:
         from botw_patch.regional_runes import patch_injection as runes_stage
         injection = runes_stage(injection)
+    if triforce_aura:
+        from botw_patch.triforce_aura import patch_injection as aura_stage
+        injection = aura_stage(injection, triforce_aura)
     # Each field through its own high half, wherever the cave lands (last stage).
     from tools.build_field_base_native import patch_injection as field_base_stage
     injection = field_base_stage(injection)
@@ -114,12 +119,14 @@ def generate(*, resource_gate=False, event_gate=False, tower_maps=False, bike_an
 
 
 def build(rpx: Path, output: Path, *, resource_gate=False, event_gate=False, tower_maps=False,
-          bike_anywhere=False, cutscene_skip=False, regional_runes=False, mem2_end=MEM2_END) -> Path:
+          bike_anywhere=False, cutscene_skip=False, regional_runes=False, triforce_aura=0,
+          mem2_end=MEM2_END) -> Path:
     raw = rpx.read_bytes()
     if digest(raw) != RPX_SHA256:
         raise ValueError('incompatible RPX: provide the verified Wii U EUR v208 dump')
     files = generate(resource_gate=resource_gate, event_gate=event_gate, tower_maps=tower_maps,
                      bike_anywhere=bike_anywhere, cutscene_skip=cutscene_skip, regional_runes=regional_runes,
+                     triforce_aura=triforce_aura,
                      mem2_end=mem2_end)
     source_hashes = {name: digest((ROOT / name).read_bytes()) for name in SOURCE_FILES}
     hashes = {name: digest(data) for name, data in sorted(files.items())}
@@ -153,6 +160,11 @@ def build(rpx: Path, output: Path, *, resource_gate=False, event_gate=False, tow
         manifest['options']['regional_runes'] = True
         manifest['source_hashes'].update({name: digest((ROOT / name).read_bytes())
                                           for name in runes_stage.SOURCE_FILES})
+    if triforce_aura:  # only then, so that the other packs keep their identity
+        from botw_patch import triforce_aura as aura_stage
+        manifest['options']['triforce_aura'] = triforce_aura
+        manifest['source_hashes'].update({name: digest((ROOT / name).read_bytes())
+                                          for name in aura_stage.SOURCE_FILES})
     identity = digest(encode(manifest))[:16]
     manifest['build_id'] = identity
     files['manifest.json'] = encode(manifest)

@@ -33,7 +33,8 @@ from tools import build_plateau_sensor_candidate as sensor
 from tools import build_master_sword_candidate as sword
 from botw_patch import (ballad_ends, beast_heart, bike_anywhere, camera_sensor, chests, cutscene_skip, death_link,
                         downpour, ganon_gate, gerudo_outfit, goron_armor, horses, hud_layout, loading_icon,
-                        pedestal, purah_upgrades, regional_runes, statue_checks, traps, triforce_piece)
+                        pedestal, purah_upgrades, regional_runes, statue_checks, traps, triforce_aura,
+                        triforce_piece)
 from botw_patch.ap_quest import INPUT_HASHES as STATUS_INPUTS
 
 TITLE = "Pack/TitleBG.pack"
@@ -91,6 +92,7 @@ SOURCE_FILES = (
     *gerudo_outfit.SOURCE_FILES, *ganon_gate.SOURCE_FILES, *beast_heart.SOURCE_FILES,
     *goron_armor.SOURCE_FILES, *pedestal.SOURCE_FILES, *camera_sensor.SOURCE_FILES,
     *purah_upgrades.SOURCE_FILES, *ballad_ends.SOURCE_FILES, *triforce_piece.SOURCE_FILES,
+    *triforce_aura.SOURCE_FILES,
 )
 
 
@@ -390,6 +392,18 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
         # The Triforce Piece, a key item that stacks as the Spirit Orbs (botw_patch/triforce_piece.py).
         files, edits = triforce_piece.generate(files, game)
         changes.extend(edits)
+        # Its animated icon, the part the native patch shows (botw_patch/triforce_aura.py),
+        # unless a graphic pack changed what it is made of: the native patch then leaves it out too.
+        skipped = triforce_aura.unusable(game)
+        if skipped is None:
+            def aura(raw):
+                out, detail = triforce_aura.patch_archive(unpack(raw), triforce_aura.ICON.read_bytes())
+                return (bytes(oead.yaz0.compress(out)) if raw[:4] == b"Yaz0" else out), [detail]
+
+            files, edits = patch_stage(files, BOOTUP, {triforce_aura.ARCHIVE: aura})
+            changes.extend(edits)
+        else:
+            changes.append({"triforce_aura": "left out, the plain icon", "reason": skipped})
     stage()
     # Vilia's lines at the price she now asks (botw_patch/gerudo_outfit.py).
     files, edits = gerudo_outfit.generate_texts(files, game)
