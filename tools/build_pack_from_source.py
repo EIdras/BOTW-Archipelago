@@ -22,7 +22,7 @@ from tools import build_native_from_source as native
 from tools.cemu.guest import MEM2_END
 from tools import build_resources_from_source as resources
 from botw_patch.game_files import GameFiles
-from botw_patch import triforce_aura
+from botw_patch import rune_stamps, triforce_aura
 from tools.build_resources_from_source import digest, encode
 
 RULES = (
@@ -226,12 +226,14 @@ def build(content: Path, rpx: Path, report: Path, slot: int, output: Path, *,
         pieces = triforce_aura.goal(slot_data)
         if pieces and triforce_aura.unusable(game) is not None:
             pieces = 0
+        # The regional runes' map icons: their native patch only with their textures (botw_patch/rune_stamps.py).
+        regional = bool(slot_data.get("slot_data", {}).get("regional_runes"))
+        stamps = regional and rune_stamps.unusable(game) is None
         native_dir = native.build(rpx, work / "native", resource_gate=resource_gate, event_gate=event_gate,
                                   tower_maps=bool(slot_data.get("slot_data", {}).get("tower_maps")),
                                   bike_anywhere=bool(slot_data.get("slot_data", {}).get("bike_anywhere")),
                                   cutscene_skip=bool(cutscene_mode),
-                                  regional_runes=bool(slot_data.get("slot_data", {}).get("regional_runes")),
-                                  triforce_aura=pieces,
+                                  regional_runes=regional, triforce_aura=pieces, rune_stamps=stamps,
                                   mem2_end=mem2_end)
         resource_dir = resources.build(game, work / "resources", binding_token=binding["token"],
                                        shops=shops, status=slot_data, progress=step)

@@ -33,7 +33,7 @@ from tools import build_plateau_sensor_candidate as sensor
 from tools import build_master_sword_candidate as sword
 from botw_patch import (ballad_ends, beast_heart, bike_anywhere, camera_sensor, chests, cutscene_skip, death_link,
                         downpour, ganon_gate, gerudo_outfit, goron_armor, horses, hud_layout, loading_icon,
-                        pedestal, purah_upgrades, regional_runes, statue_checks, traps, triforce_aura,
+                        pedestal, purah_upgrades, regional_runes, rune_stamps, statue_checks, traps, triforce_aura,
                         triforce_piece)
 from botw_patch.ap_quest import INPUT_HASHES as STATUS_INPUTS
 
@@ -135,7 +135,8 @@ def stage_names(shops: list | None = None, status: dict | None = None) -> list[s
             *(["the cutscenes"] if cutscene_skip.enabled(status) else []),
             *(["the Goddess Statues"] if statue_checks.enabled(status) else []),
             *(["the chests"] if chests.enabled(status) else []),
-            *(["the Triforce Piece"] if triforce_piece.enabled(status) else []), "the texts"]
+            *(["the Triforce Piece"] if triforce_piece.enabled(status) else []),
+            *(["the runes' map icons"] if regional_runes.enabled(status) else []), "the texts"]
 
 
 def generate(content, binding_token: int, shops: list | None = None,
@@ -404,6 +405,20 @@ def _generate(game: GameFiles, binding_token: int, shops: list | None, status: d
             changes.extend(edits)
         else:
             changes.append({"triforce_aura": "left out, the plain icon", "reason": skipped})
+    if regional_runes.enabled(status):
+        stage()
+        # The regional runes' map icons, drawn by the native patch (botw_patch/rune_stamps.py), unless
+        # a graphic pack changed what they are made of: the native patch then leaves them out too.
+        skipped = rune_stamps.unusable(game)
+        if skipped is None:
+            def stamps(raw):
+                out, detail = rune_stamps.patch_archive(unpack(raw), rune_stamps.icons(game))
+                return (bytes(oead.yaz0.compress(out)) if raw[:4] == b"Yaz0" else out), [detail]
+
+            files, edits = patch_stage(files, BOOTUP, {rune_stamps.ARCHIVE: stamps})
+            changes.extend(edits)
+        else:
+            changes.append({"rune_stamps": "left out, no map icons", "reason": skipped})
     stage()
     # Vilia's lines at the price she now asks (botw_patch/gerudo_outfit.py).
     files, edits = gerudo_outfit.generate_texts(files, game)
@@ -485,7 +500,8 @@ def build(content, output: Path, *, binding_token: int, shops: list | None = Non
         # delivery entries of the regional runes (botw_patch/delivery_flow.py).
         manifest["regional_runes"] = True
         manifest["source_hashes"].update({name: digest((ROOT / name).read_bytes())
-                                          for name in regional_runes.SOURCE_FILES})
+                                          for name in (*regional_runes.SOURCE_FILES,
+                                                       *rune_stamps.SOURCE_FILES)})
     if statue_checks.enabled(status):
         # Only for seeds that ask for it, so that the others keep their identity.
         manifest["statue_checks"] = statue_checks.GIFT
