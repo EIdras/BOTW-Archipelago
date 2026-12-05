@@ -824,6 +824,16 @@ class CemuNativeDeliveryBackend:
         return point[0], self._in_one_turn(lambda read, write: open_point(
             read, write, self._call, get, *point))
 
+    def place_rune_stamps(self, want) -> str:
+        """regional_runes: the map's rune icons brought to `want` ({(rune, region): locked},
+        botw_client/rune_stamps.py): 'none', 'styled N', 'placed N', 'pack' (a pack
+        without them), or why not now (to ask again)."""
+        from .rune_stamps import place
+        reason = self._drop_blocked()
+        if reason:
+            return reason
+        return self._in_one_turn(lambda read, write: place(read, write, self._call, want))
+
     def _in_one_turn(self, work) -> str:
         """work(read, write) in one turn of the invoker, as an attacker of the
         swarm: none of the client's other users comes between its calls."""

@@ -84,6 +84,10 @@ TRAVEL_WAITS = ("an entry running", "Link not in the world", "save guard unreada
 BORDER_SECONDS = 0.1
 # regional_runes: the rune gate's mask written from Link's region (botw_client/regional_runes.py).
 RUNE_SECONDS = 0.5
+# regional_runes: the map's rune icons checked so often (botw_client/rune_stamps.py),
+# sooner while some are being placed or restyled.
+STAMP_SECONDS = 3.0
+STAMP_BUSY_SECONDS = 0.5
 STATE_PATH = DATA / "client-state.json"
 GOAL_LOCATION = "Defeat Calamity Ganon"
 STATE_SCHEMA = 3
@@ -341,6 +345,12 @@ class BotwClientRuntime:
         # PopTracker's UAT (_feed_loop): why Link's position cannot be read (logged once).
         self._feed_failure = None
         self._rune_failure = None
+        # regional_runes: Link in the MainField (from _rune_loop), the map's rune icons'
+        # next check, why they wait (logged once), off for a pack without them.
+        self._rune_field = False
+        self._stamp_retry_after = 0.0
+        self._stamp_failure = None
+        self._stamps_unavailable = False
         self._session_identity = None
         self._session_locations = None
         self.lease_error = None
@@ -788,6 +798,7 @@ class BotwClientRuntime:
                 if self._border_areas is None:
                     self._border_areas = await asyncio.to_thread(load_areas)
                 _kind, _name, field, position = await asyncio.to_thread(reader.where)
+                self._rune_field = bool(field)
                 here = self._border_areas.region_at(position[0], position[2]) if field and position else None
                 if here and here != self.state.get("rune_region"):
                     self.state["rune_region"] = here
@@ -1794,6 +1805,35 @@ class BotwClientRuntime:
             if outcome != self._travel_failure:
                 self._travel_failure = outcome
                 self.log(f"travel point of {shrine} not opened yet ({status})")
+
+    async def _stamp_tick(self):
+        """regional_runes: a map icon for each regional rune of the seed, by its region's
+        tower, dark until the rune is received for that region, then green
+        (botw_client/rune_stamps.py). Read from the map, so a reload to an earlier save is
+        repaired; a few at a time, in the MainField; off for a pack without them."""
+        slot = getattr(self.ap, "slot_data", None)
+        placer = getattr(getattr(self.deliveries, "backend", None), "place_rune_stamps", None)
+        if (self._stamps_unavailable or placer is None or not isinstance(slot, dict)
+                or not slot.get("regional_runes") or not getattr(self.ap, "items_synchronized", False)
+                or not self._rune_field or time.monotonic() < self._stamp_retry_after):
+            return
+        from .rune_stamps import wanted
+        received = [self.ap.item_name(item) for item in self.ap.received_items.values()]
+        try:
+            outcome = await asyncio.to_thread(placer, wanted(received, self.game.item_map))
+        except Exception as exc:  # noqa: BLE001 - the icons must not stop the session
+            outcome = f"{type(exc).__name__}: {exc}"
+        busy = outcome.startswith(("styled", "placed"))
+        self._stamp_retry_after = time.monotonic() + (STAMP_BUSY_SECONDS if busy else STAMP_SECONDS)
+        if outcome == "pack":
+            self._stamps_unavailable = True
+            self.log("this pack has no rune icons for the map: rebuild it with tools/play_seed.py")
+        elif busy:
+            self.log(f"rune icons on the map: {outcome}")
+            self._stamp_failure = None
+        elif outcome != "none" and outcome not in TRAVEL_WAITS and outcome != self._stamp_failure:
+            self._stamp_failure = outcome
+            self.log(f"rune icons on the map not placed yet ({outcome})")
 
     async def _ganon_gate_tick(self):
         """The sanctum's gate (botw_patch/ganon_gate.py): opened once the seed's
@@ -2986,6 +3026,7 @@ class BotwClientRuntime:
                         if not swarming:
                             await self._apply_one_received_native()
                             await self._travel_tick()
+                            await self._stamp_tick()
                             await self._pickup_tick()
                             self._log_delivery_wait()
                             await self._quest_tick()
