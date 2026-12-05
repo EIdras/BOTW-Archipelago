@@ -97,7 +97,8 @@ the last safe ground outside, his life kept, and the journal says what opens tha
 ## Regional runes
 
 With the `regional_runes` option, a rune works only in the regions it was received for: elsewhere the game
-refuses it, as while Link swims. In a shrine or a Divine Beast, the region Link last walked in outside
+refuses it, as while Link swims. Pressing L with Magnesis, Stasis or Cryonis then shows "You can't use
+that here"; a refused bomb stays silent. In a shrine or a Divine Beast, the region Link last walked in outside
 counts. As Link enters a region, the client's journal names the runes that work there. The map shows each
 region's four runes under its tower: dark until the region's copy is received, green after. These icons cannot
 be erased or changed.

@@ -10,6 +10,10 @@
   r12 and cr0 are free at a call). If bit N of apRuneMask is set, the gate answers 0 at
   once and the refusal is counted in apRuneRefused; otherwise it runs as before. A mask
   of 0 refuses nothing.
+* A second hook, where L raises the slate for Magnesis, Stasis or Cryonis: when the gate
+  said no and the mask refuses the rune in hand, the game shows "You can't use that here"
+  as it does for the motorcycle. The game's own refusal of a rune the mask allows stays
+  silent. Bombs ask the gate from the player's state, not here.
 * The client writes the mask (tools/cemu/mailbox.py, rune_mask) from the runes received
   for Link's region. The fields follow apCenterClosed, at fixed offsets of the cave.
 
@@ -22,6 +26,15 @@ from __future__ import annotations
 MAGIC = 0x52474E31      # "RGN1"
 GATE = 0x02A2D814
 MFLR_R0 = 0x7C0802A6
+# L raising the slate (0x02d12fc0) for Magnesis, Stasis, Cryonis and the camera: the gate's answer
+# is tested at LIFT, `beq` to the silent refusal. The motorcycle's refusal shows message 45 first.
+LIFT = 0x02D1343C
+BEQ_QUIET = 0x41820158          # beq 0x02d13594
+LIFT_QUIET = 0x02D13594         # li r3, 0, then the epilogue
+LIFT_REFUSED = 0x02D13598       # the epilogue, r3 kept
+SELECTED = 0x02A2D71C           # (manager) -> the rune in hand, the N the gate was given
+SHOW_MESSAGE = 0x030731EC
+CANNOT_USE_HERE = 45            # MainScreen_00 0064
 # The data block's end, after the held center message's fields (tools/build_center_hold_native.py).
 ANCHOR = "apCenterClosed:\n.int 0\n"
 SOURCE_FILES = ("botw_patch/regional_runes.py",)
@@ -56,7 +69,29 @@ apRuneGatePass:
     .int 0x{MFLR_R0:08X}              ; mflr r0, the gate's own first instruction
     b     0x{GATE + 4:08x}
 
+apRuneLift:                      ; 0x{LIFT:08x}, L raised the slate: r3 = the gate's answer, r29 = the manager
+    cmpwi r3, 0
+    bne   apRuneLiftUsable
+    mr    r3, r29
+    bl    0x{SELECTED:08x}             ; the rune the gate was asked about
+    cmplwi r3, 31
+    bgt   apRuneLiftQuiet
+    lis   r12, apRuneMask@ha
+    lwz   r12, apRuneMask@l(r12)
+    .int 0x7D8C1C30              ; srw r12, r12, r3
+    .int 0x718C0001              ; andi. r12, r12, 1
+    beq   apRuneLiftQuiet
+    li    r3, {CANNOT_USE_HERE}                 ; "You can't use that here", as for the motorcycle (0x02d13410)
+    bl    0x{SHOW_MESSAGE:08x}
+    li    r3, 0
+    b     0x{LIFT_REFUSED:08x}
+apRuneLiftQuiet:
+    b     0x{LIFT_QUIET:08x}             ; refused by the game itself: silent, as before
+apRuneLiftUsable:
+    b     0x{LIFT + 4:08x}
+
 0x{GATE:08x} = b apRuneGate
+0x{LIFT:08x} = b apRuneLift
 
 """
 

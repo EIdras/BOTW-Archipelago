@@ -72,6 +72,41 @@ class NativeTests(unittest.TestCase):
         word, = struct.unpack(">I", Rpx(ROOT / "U-King.rpx").read(runes.GATE, 4))
         self.assertEqual(word, runes.MFLR_R0)
 
+    def test_at_l_a_rune_of_the_mask_shows_the_motorcycles_message(self):
+        lift = self.text[self.text.index("apRuneLift:"):self.text.index("apRuneLiftQuiet:")]
+        order = ["cmpwi r3, 0\n    bne   apRuneLiftUsable", "mr    r3, r29", f"bl    0x{runes.SELECTED:08x}",
+                 "cmplwi r3, 31\n    bgt   apRuneLiftQuiet", "apRuneMask@l", ".int 0x7D8C1C30", ".int 0x718C0001",
+                 "beq   apRuneLiftQuiet", "li    r3, 45", f"bl    0x{runes.SHOW_MESSAGE:08x}", "li    r3, 0",
+                 f"b     0x{runes.LIFT_REFUSED:08x}"]
+        self.assertEqual([lift.index(step) for step in order], sorted(lift.index(step) for step in order))
+        rest = self.text[self.text.index("apRuneLiftQuiet:"):]
+        self.assertIn(f"apRuneLiftQuiet:\n    b     0x{runes.LIFT_QUIET:08x}", rest)
+        self.assertIn(f"apRuneLiftUsable:\n    b     0x{runes.LIFT + 4:08x}", rest)
+        self.assertEqual(self.text.count(f"\n0x{runes.LIFT:08x} = b apRuneLift\n"), 1)
+        self.assertEqual(0x7D8C1C30, 31 << 26 | 12 << 21 | 12 << 16 | 3 << 11 | 536 << 1)
+
+    @unittest.skipUnless(HAS_RPX, "the game's executable is read")
+    def test_the_lift_is_where_the_motorcycle_shows_its_refusal(self):
+        sys.path.insert(0, str(ROOT / "tools/cemu"))
+        from rpx import Rpx
+        rpx = Rpx(ROOT / "U-King.rpx")
+
+        def word(address):
+            return struct.unpack(">I", rpx.read(address, 4))[0]
+
+        def branch(at, target, link=1):
+            return 0x48000000 | ((target - at) & 0x03FFFFFC) | link
+        self.assertEqual(word(runes.LIFT), runes.BEQ_QUIET)
+        self.assertEqual(runes.LIFT + (runes.BEQ_QUIET & 0xFFFC), runes.LIFT_QUIET)
+        self.assertEqual(word(runes.LIFT - 8), branch(runes.LIFT - 8, runes.GATE))      # bl gate
+        self.assertEqual(word(runes.LIFT - 0x18), branch(runes.LIFT - 0x18, runes.SELECTED))
+        self.assertEqual(word(runes.LIFT_QUIET), 0x38600000)                                        # li r3, 0
+        # The motorcycle: li r3, 45 ; bl message ; li r3, 0 ; b to the epilogue.
+        bike = 0x02D13410
+        self.assertEqual(word(bike), 0x38600000 | runes.CANNOT_USE_HERE)
+        self.assertEqual(word(bike + 4), branch(bike + 4, runes.SHOW_MESSAGE))
+        self.assertEqual(word(bike + 12), branch(bike + 12, runes.LIFT_REFUSED, 0))
+
     def test_the_option_of_the_slot(self):
         self.assertTrue(runes.enabled({"slot_data": {"regional_runes": 1}}))
         self.assertFalse(runes.enabled({"slot_data": {"regional_runes": 0}}))
