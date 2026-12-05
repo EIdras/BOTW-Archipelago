@@ -615,11 +615,14 @@ def patch_archive(raw_sarc: bytes, icon_raw: bytes) -> tuple[bytes, dict]:
 # bound and handle allocation (12 bytes a handle) goes from 14 to 15.
 # The inventory plays a part's Check as the game decides (for the Champions, PouchItem::mEquipped,
 # then setCheck 0x02e6c858 at 0x02fee590; the loop's r19 is the handle, r28 the screen, r30 the
-# tab, r23 the slot). setCheck(on) brings Check to frame 0, (off) to its end; the get window
-# leaves it at frame 0. The piece's Check shows the effect at its end only (check_animation), so
-# there, for handle 14 only, Check is off once the quantity held reaches the seed's goal
-# (PouchItem::mValue, 8 bytes before the name 0x02ebadfc returns), on below it. Where the game
-# forces Check off (0x02fee548), the piece's is on: no effect, as in the get window.
+# tab, r23 the slot). setCheck(on) brings Check to frame 0, (off) to its end. The piece's Check
+# shows the effect at its end only (check_animation), so there, for handle 14 only, Check is off
+# once the quantity held reaches the seed's goal (PouchItem::mValue, 8 bytes before the name
+# 0x02ebadfc returns), on below it. Where the game forces Check off (0x02fee548), the piece's is
+# on: no effect there. The get window sets Check on as it opens an aura item's (0x02fd0c6c, r27
+# the index), then to PauseMenuDataMgr::isHeroSoulEnabled(name) when it updates (0x02fcf420, r28
+# the screen): for the piece, the pieces in the pouch decide both (getItemCount 0x02eaf158 with
+# table A's entry, a SafeString of its name).
 NATIVE_GROUP = "BOTW_AP_TriforceAura_V208"
 MODULE = 0x6267BFD0             # moduleMatches of the v208 executable, in every version
 ITEM = "Obj_APTriforcePiece"
@@ -627,6 +630,9 @@ COUNT = 14
 SAFE_STRING_VTABLE = 0x10263910
 SET_CHECK = 0x02E6C858          # (handle, on, immediately)
 SLOT_NAME = 0x02EBADFC          # (screen+0x1b68, tab, slot) -> &PouchItem::mName, or 0
+ITEM_COUNT = 0x02EAF158         # PauseMenuDataMgr::getItemCount(this, name, count_equipped)
+POUCH = 0x10469978              # -> the PauseMenuDataMgr
+GET_HANDLES = 0x1C98            # MessageGet_00: its handles, their count at -4
 TABLE_A = 0x105494E4            # {name, SafeString vtable}, filled by the initialiser
 TABLES_B = {"apTfPause": 0x1046B270, "apTfGet": 0x1046AE14}    # {id, name, vtable}: ids in .data
 # address -> (the game's word, the patch); checked against the executable by the tests.
@@ -656,6 +662,8 @@ SITES = {
     0x02FD024C: (0x3B40000E, "li r26, 0xf"),
     0x02FEE548: (0x4BE7E311, "bla apTfOff"),                 # was bl 0x02e6c858: Check forced off
     0x02FEE590: (0x4BE7E2C9, "bla apTfCheck"),               # was bl 0x02e6c858: the game's choice
+    0x02FD0C6C: (0x4BE9BBED, "bla apTfOpen"),                # was bl 0x02e6c858: the get window opens
+    0x02FCF420: (0x4BE9D439, "bla apTfWin"),                 # was bl 0x02e6c858: it updates
 }
 
 
@@ -687,6 +695,23 @@ def native(goal: int) -> str:
               "lwz r12, -8(r3)",                       # PouchItem::mValue
               f"cmpwi r12, {goal}", "blt apTfCheckSet", "li r4, 0",   # off: its end, the effect
               "apTfCheckSet:", "lwz r3, 0x8(r1)", "li r5, 0", *call(SET_CHECK), "bctrl",
+              "lwz r0, 0x1c(r1)", "mtlr r0", "addi r1, r1, 0x18", "blr",
+              "; setCheck(r3 handle, r4 on, r5 at once) of the get window: as it opens (r27 the index),",
+              "apTfOpen:", f"cmpwi r27, {COUNT}", "beq apTfWinOurs", *call(SET_CHECK), "bctr",
+              "; then when it updates (r28 the screen)",
+              "apTfWin:", f"lwz r12, 0x{GET_HANDLES - 4:x}(r28)", f"cmplwi r12, {COUNT}", "ble apTfWinGame",
+              f"lwz r12, 0x{GET_HANDLES:x}(r28)", f"addi r12, r12, {COUNT * 12}", "cmplw r3, r12",
+              "beq apTfWinOurs",
+              "apTfWinGame:", *call(SET_CHECK), "bctr",
+              "; the piece's: off (the effect) once the pouch holds the goal's pieces",
+              "apTfWinOurs:", "mflr r0", "stwu r1, -0x18(r1)", "stw r0, 0x1c(r1)", "stw r3, 0x8(r1)",
+              "stw r5, 0xc(r1)", "li r4, 1",
+              f"lis r3, 0x{(POUCH + 0x8000) >> 16:04x}", f"lwz r3, {(POUCH & 0xffff) - 0x10000}(r3)",
+              "cmpwi r3, 0", "beq apTfWinSet",
+              "lis r4, apTfNames@ha", "addi r4, r4, apTfNames@l", f"addi r4, r4, {8 * COUNT}",  # its SafeString
+              "li r5, 1", *call(ITEM_COUNT), "bctrl",
+              "li r4, 1", f"cmpwi r3, {goal}", "blt apTfWinSet", "li r4, 0",
+              "apTfWinSet:", "lwz r3, 0x8(r1)", "lwz r5, 0xc(r1)", *call(SET_CHECK), "bctrl",
               "lwz r0, 0x1c(r1)", "mtlr r0", "addi r1, r1, 0x18", "blr",
               "apTfItem:", f'.string "{ITEM}"', ".align 4", "apTfPart:", f'.string "{PART}"', ".align 4", ""]
     lines += [f"0x{address:08X} = {patch}" for address, (_, patch) in SITES.items()]

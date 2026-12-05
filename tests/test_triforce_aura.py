@@ -177,6 +177,15 @@ class NativeTests(unittest.TestCase):
         forced = self.text[self.text.index("apTfOff:"):self.text.index("apTfCheck:")]
         self.assertIn("cmpwi r19, 14\nbne apTfOffGame\nli r4, 1\n", forced)   # the piece's on
         self.assertEqual(self.text.count(" = bla apTfOff\n"), 1)
+        window = self.text[self.text.index("apTfWinOurs:"):self.text.index("apTfItem:")]
+        self.assertIn("li r4, 1\ncmpwi r3, 9\nblt apTfWinSet\nli r4, 0\n", window)  # getItemCount
+        self.assertIn("li r4, 1\nlis r3, 0x1047\nlwz r3, -26248(r3)\ncmpwi r3, 0\nbeq apTfWinSet", window)
+        for register in ("r11", "r6", "r7", "r8"):
+            self.assertNotIn(register, window)
+        self.assertIn("lis r4, apTfNames@ha\naddi r4, r4, apTfNames@l\naddi r4, r4, 112\n", window)
+        self.assertEqual(self.text.count(" = bla apTfWin\n"), 1)
+        self.assertEqual(self.text.count(" = bla apTfOpen\n"), 1)
+        self.assertIn("apTfOpen:\ncmpwi r27, 14\nbeq apTfWinOurs\n", self.text)
         with self.assertRaises(ValueError):
             aura.native(0)
 
@@ -202,12 +211,23 @@ class NativeTests(unittest.TestCase):
         rpx = Rpx(ROOT / "U-King.rpx")
         for address, (game, _) in aura.SITES.items():
             self.assertEqual(struct.unpack(">I", rpx.read(address, 4))[0], game, hex(address))
-        for site in (0x02FEE548, 0x02FEE590):                             # bl setCheck
+        for site in (0x02FEE548, 0x02FEE590, 0x02FCF420, 0x02FD0C6C):     # bl setCheck
             word = aura.SITES[site][0]
             self.assertEqual(site + ((word & 0x03FFFFFC) ^ 0x02000000) - 0x02000000, aura.SET_CHECK)
         for address in aura.TABLES_B.values():
             self.assertEqual(struct.unpack(f">{3 * aura.COUNT}I", rpx.read(address, 12 * aura.COUNT)),
                              tuple(w for i in range(aura.COUNT) for w in (i, 0, 0)))
+        words = {0x02FCF2C8: 0x3FA01047, 0x02FCF2CC: 0x83BD9978,     # r29 = the PauseMenuDataMgr
+                 0x02FCF370: 0x80DC1C94, 0x02FCF378: 0x83FC1C98,     # the window's handles
+                 0x02FCF410: 0x4BEEE93D,                             # bl isHeroSoulEnabled
+                 0x02FCF2AC: 0x7C7C1B78,                             # r28 = the screen
+                 0x02FD0BFC: 0x2C190009, 0x02FD0C24: 0x7C7B1B79,     # an aura item's window: r27 index
+                 0x02FD0C68: 0x38800001,                             # setCheck(handle, on)
+                 0x02EB4264: 0x38A00001, 0x02EB4268: 0x4BFFAEF1}     # addToPouch: getItemCount(.., 1)
+        for address, word in words.items():
+            self.assertEqual(struct.unpack(">I", rpx.read(address, 4))[0], word, hex(address))
+        self.assertEqual(0x02EB4268 + (0x4BFFAEF1 & 0x03FFFFFC) - 0x04000000, aura.ITEM_COUNT)
+        self.assertEqual(0x10470000 - 0x6688, aura.POUCH)
         high, low = aura.SITES[0x0308C110][0] & 0xFFFF, aura.SITES[0x0308C118][0] & 0xFFFF
         self.assertEqual((high << 16) + (low - 0x10000 if low & 0x8000 else low), aura.TABLE_A)
 

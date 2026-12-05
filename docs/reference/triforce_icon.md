@@ -2,7 +2,7 @@
 
 In the packs of a seed with Triforce Pieces, the piece has an animated icon in the inventory and the get window, as the
 Champions' abilities and the Spirit Orb have: a gold aura with a soft glow in the shape of the triangle, and the
-piece on it. Once the player holds the pieces the seed asks for, the inventory adds an effect: outlines of the
+piece on it. Once the player holds the pieces the seed asks for, the inventory and the get window add an effect: outlines of the
 triangle that grow from it and fade, and flames going from gold to white.
 
 The threshold is the triforce goal's pieces (`goal_triforce_pieces`) with that goal, otherwise the sanctum's
@@ -33,13 +33,15 @@ the orb's.
 **The native patch** (`botw_patch/triforce_aura.py`, `native()`, the patch group `BOTW_AP_TriforceAura_V208`):
 - moves the three tables into its code cave with a 15th entry, `Obj_APTriforcePiece` -> `Pa_IconAPTriforce_00`.
   The game's own initialisers still fill entries 0-13;
-- makes every count, loop bound and handle allocation go from 14 to 15 (25 instructions, each checked against
+- makes every count, loop bound and handle allocation go from 14 to 15 (27 instructions, each checked against
   the executable by `tests/test_triforce_aura.py`);
-- hooks the inventory's two `setCheck` calls. `setCheck(on)` takes `Check` to its first frame and `setCheck(off)`
-  to its last. The get window leaves it at the first frame, where the Champions' flames burn. The piece's `Check`
-  shows the effect at its last frame only, so for the piece's handle `Check` goes off once the slot's quantity
-  (`PouchItem::mValue`) reaches the threshold, and stays on below it. Where the game forces `Check` off, the
-  piece's stays on: no effect there, as in the get window.
+- hooks the inventory's two `setCheck` calls and the get window's two. `setCheck(on)` takes `Check` to its first
+  frame and `setCheck(off)` to its last. The piece's `Check` shows the effect at its last frame only, so for the
+  piece's handle `Check` goes off once the slot's quantity (`PouchItem::mValue`) reaches the threshold, and stays
+  on below it. Where the game forces `Check` off, the piece's stays on: no effect there. The get window sets an
+  aura item's `Check` on as it opens (`0x02fd0c6c`), where the Champions' flames burn, then to
+  `isHeroSoulEnabled(name)` when it updates (`0x02fcf420`); for the piece, the pieces in the pouch decide both
+  (`PauseMenuDataMgr::getItemCount`, `0x02eaf158`).
 
 **The resources** (`patch_archive()`, called by `tools/build_resources_from_source.py`):
 - `PauseMenu_00` and `MessageGet_00` get the part `Pa_IconAPTriforce_00`, a copy of the orb's;
