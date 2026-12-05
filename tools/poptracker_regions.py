@@ -9,7 +9,7 @@ pack holds the images, the repository none of the game's.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -17,7 +17,7 @@ import numpy as np
 
 S = 4                                       # supersampling, then averaged down
 TILE = (60, 50)                             # a tile, (width, height) in pixels
-MINI_WIDTH = 272                            # the mini-map, as wide as the item grid
+MINI_WIDTH = 336                            # the mini-map, as wide as the panel
 STATES = ("off", "cut", "lit")
 GREEN, GREEN_LINE = np.array([90, 200, 110.]), np.array([120, 235, 140.])
 AMBER, AMBER_LINE = np.array([200, 120, 60.]), np.array([235, 160, 90.])
@@ -31,10 +31,12 @@ Lookup = Callable[[np.ndarray, np.ndarray], np.ndarray]
 @dataclass
 class Drawn:
     """The panel's images: tiles[region, state], the mini-map's background (the
-    start region lit) and its pieces[region, state] = (left, top, RGBA)."""
+    start region lit) and its pieces[region, state] = (left, top, RGBA); centres[region]
+    = the (x, y) of the mini-map deepest inside the region."""
     tiles: dict
     background: np.ndarray
     pieces: dict
+    centres: dict = field(default_factory=dict)
 
 
 def tower_areas(update: Path, scale: float, origin: tuple[float, float]) -> Lookup:
@@ -184,7 +186,12 @@ def draw(image: np.ndarray, lookup: Lookup, box: tuple[int, int, int, int], regi
         for state in STATES:
             rgb = _light(_context(colours[cut], where[cut]), colours[cut], mask[cut], state)
             pieces[region, state] = (int(x0), int(y0), _down(rgb, mask[cut].astype(float), x1 - x0, y1 - y0))
-    return Drawn(tiles, background, pieces)
+    centres = {}
+    for region in [*regions, start]:
+        point = _deepest(((where == region) & card)[S // 2::S, S // 2::S])
+        if point is not None:
+            centres[region] = point
+    return Drawn(tiles, background, pieces, centres)
 
 
 def label_tile(label: np.ndarray, state: str) -> np.ndarray:

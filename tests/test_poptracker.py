@@ -454,6 +454,22 @@ class IconTests(unittest.TestCase):
             self.assertEqual(images["images/items/progressive_climbing_gear_2.png"], b"bandanna")
             self.assertNotIsInstance(images["images/items/paraglider.png"], bytes)
 
+    def test_a_regional_copy_shows_its_runes_icon_over_its_region(self):
+        cat = poptracker.catalog()
+        magnet = np.zeros((20, 30, 4), np.uint8)
+        magnet[5:15, 5:25] = (200, 40, 40, 255)
+        found = poptracker.regional_icons(cat, {"magnesis": magnet})
+        copies = [poptracker.code(cat.regional_rune("Magnesis", region)) for region in poptracker.regional_regions()]
+        self.assertEqual(sorted(found), sorted(copies))
+        image = found[poptracker.code(cat.regional_rune("Magnesis", "Hebra"))]
+        self.assertEqual(image.shape, (64, 64, 4))
+        self.assertTrue((image[:48, :, 0] == 200).any())            # the rune, above
+        self.assertTrue((image[48:] == (255, 255, 255, 255)).all(-1).any())  # its region's label, under
+        _entries, images, _ids = poptracker.items(cat, found)
+        self.assertIs(images[f"images/items/{copies[0]}.png"], found[copies[0]])
+        cryonis = poptracker.code(cat.regional_rune("Cryonis", "Hebra"))
+        self.assertNotIsInstance(images[f"images/items/{cryonis}.png"], bytes)  # no icon: its badge
+
 
 class ReleaseIconTests(unittest.TestCase):
     def test_the_release_zip_is_made_then_fetched_once(self):
@@ -584,6 +600,44 @@ class RegionDrawingTests(unittest.TestCase):
         for state in regions.STATES:
             _left, _top, piece = self.drawn.pieces["West", state]
             self.assertEqual(piece[piece.shape[0] // 2, piece.shape[1] // 2, 3], 255)
+
+    def test_each_region_has_its_centre_inside_it_on_the_mini_map(self):
+        width = regions.MINI_WIDTH
+        height = self.drawn.background.shape[0]
+        x, y = self.drawn.centres["West"]
+        self.assertTrue(x < width // 2 and y < height * 150 // 200)
+        x, y = self.drawn.centres["East"]
+        self.assertTrue(x >= width // 2 and y < height * 150 // 200)
+        x, y = self.drawn.centres["Start"]
+        self.assertGreaterEqual(y, height * 150 // 200)
+
+    def test_with_the_mini_map_the_regional_runes_lie_on_their_regions(self):
+        cat = poptracker.catalog()
+        order = poptracker.regional_regions()
+        shape = self.drawn.background.shape
+        centres = {region: (20 + 20 * (index % 14), 30 + 10 * index) for index, region in enumerate(order)}
+        drawn = regions.Drawn({}, self.drawn.background, {(region, "lit"): (0, 0, self.drawn.background)
+                                                          for region in cat.MAPS}, centres)
+        canvas = poptracker.layouts(cat, drawn)["regional_runes"]
+        self.assertEqual((canvas["type"], canvas["width"], canvas["height"]), ("canvas", shape[1], shape[0]))
+        self.assertEqual(canvas["content"][0]["item"], "hyrule_regions")
+        side = poptracker.RUNE_MARK
+        for region in order:
+            x, y = centres[region]
+            marks = [mark for mark in canvas["content"][1:] if mark["item"] in
+                     {poptracker.code(cat.regional_rune(rune, region)) for rune in cat.REGIONAL_RUNES}]
+            self.assertEqual(len(marks), 4)
+            for mark in marks:
+                self.assertLessEqual(abs(mark["canvas_left"] + side / 2 - x), side)
+                self.assertLessEqual(abs(mark["canvas_top"] + side / 2 - y), side)
+                self.assertTrue(0 <= mark["canvas_left"] <= shape[1] - side and 0 <= mark["canvas_top"] <= shape[0] - side)
+        magnet = np.zeros((20, 30, 4), np.uint8)
+        magnet[5:15, 5:25] = (200, 40, 40, 255)
+        marks = poptracker.regional_marks(cat, {"magnesis": magnet})
+        hebra = marks[poptracker.code(cat.regional_rune("Magnesis", "Hebra"))]
+        self.assertEqual(hebra.shape, (40, 40, 4))
+        self.assertTrue((hebra[..., 0] == 200).any() and (hebra[..., :3] < 40).all(-1).any())  # icon, outline
+        self.assertEqual(marks[poptracker.code(cat.regional_rune("Cryonis", "Hebra"))].shape, (32, 32, 4))  # disc
 
     def test_on_the_big_map_a_marker_stands_in_its_region_away_from_the_checks(self):
         where = np.where(np.arange(480)[None, :] < 240, "West", "East").repeat(400, 0).astype(object)

@@ -98,7 +98,9 @@ the last safe ground outside, his life kept, and the journal says what opens tha
 
 With the `regional_runes` option, a rune works only in the regions it was received for: elsewhere the game
 refuses it, as while Link swims. In a shrine or a Divine Beast, the region Link last walked in outside
-counts. As Link enters a region, the client's journal names the runes that work there.
+counts. As Link enters a region, the client's journal names the runes that work there. The map shows each
+region's four runes under its tower: dark until the region's copy is received, green after. These icons cannot
+be erased or changed.
 
 ## DeathLink
 

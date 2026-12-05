@@ -112,6 +112,7 @@ COPIES = {"Progressive Horse": [("Epona", 1), ("Epona", 2), ("Epona", 3), ("Mast
           "Remote Bomb+": [("Progressive Remote Bomb", 2)], "Stasis+": [("Progressive Stasis", 2)]}
 # regional_runes: a rune's copy for a region, a button of the "Regional runes" tab, its
 # region's label in the rune's colour; any copy lights the rune's own button too.
+RUNE_MARK = 20                  # a regional copy's side on the mini-map, in pixels
 REGIONAL_COLOURS = {"Magnesis": "#b5383b", "Progressive Remote Bomb": "#2f6fae",
                     "Progressive Stasis": "#c9a227", "Cryonis": "#2aa6b0"}
 # The most heart containers and stamina vessels a seed holds (heart_containers, stamina_vessels):
@@ -492,17 +493,84 @@ def coat(image: np.ndarray, colour, mane=None) -> np.ndarray:
 
 def horse_coats(found: dict) -> dict[str, np.ndarray]:
     """{epona_1..3: Epona's icon in each horse's coat} (HORSES), from the icon found for her."""
-    from tools.bitemico import decode_png
-    base = found.get("epona")
-    if isinstance(base, bytes):
-        try:
-            width, height, raw = decode_png(base)
-        except SystemExit:
-            return {}
-        base = np.frombuffer(raw, np.uint8).reshape(height, width, 4)
+    base = decoded(found.get("epona"))
     if base is None:
         return {}
     return {f"epona_{stage}": coat(base, colour, mane) for stage, (_, _, colour, mane) in enumerate(HORSES, 1)}
+
+
+def decoded(value) -> np.ndarray | None:
+    """A found icon (PNG bytes or RGBA) as RGBA; None for none, or a PNG that does not decode."""
+    from tools.bitemico import decode_png
+    if isinstance(value, bytes):
+        try:
+            width, height, raw = decode_png(value)
+        except SystemExit:
+            return None
+        return np.frombuffer(raw, np.uint8).reshape(height, width, 4)
+    return value
+
+
+def regional_icons(cat, found: dict) -> dict[str, np.ndarray]:
+    """regional_runes: {a copy's code: its rune's icon, its region's label under it}, as the
+    game's map shows the copies (botw_patch/rune_stamps.py); a rune with no icon keeps its badges."""
+    out = {}
+    for rune in cat.REGIONAL_RUNES:
+        glyph = decoded(found.get(f"{code(rune)}_1", found.get(code(rune))))
+        if glyph is None:
+            continue
+        for region in regional_regions():
+            out[code(cat.regional_rune(rune, region))] = labelled(trimmed(glyph), REGION_LABELS[region])
+    return out
+
+
+def regional_marks(cat, found: dict) -> dict[str, np.ndarray]:
+    """regional_runes with the mini-map: {a copy's code: its rune's icon on a dark outline, as the
+    game's map draws it}, laid on its region (layouts); a rune with no icon, a disc of its colour."""
+    out = {}
+    for rune in cat.REGIONAL_RUNES:
+        glyph = decoded(found.get(f"{code(rune)}_1", found.get(code(rune))))
+        mark = outlined(trimmed(glyph)) if glyph is not None else dot(REGIONAL_COLOURS[rune], True)
+        for region in regional_regions():
+            out[code(cat.regional_rune(rune, region))] = mark
+    return out
+
+
+def outlined(glyph: np.ndarray, size: int = 40, width: int = 3) -> np.ndarray:
+    """`glyph` in a size x size square on a dark outline `width` pixels thick. RGBA."""
+    canvas = np.zeros((size, size, 4))
+    canvas[width:size - width, width:size - width] = resized(glyph, size - 2 * width)
+    alpha = canvas[..., 3] / 255
+    padded = np.pad(alpha, width)
+    edge = alpha.copy()
+    for dy in range(-width, width + 1):
+        for dx in range(-width, width + 1):
+            edge = np.maximum(edge, padded[width + dy:width + dy + size, width + dx:width + dx + size])
+    shade = rgb("#10161a") * edge[..., None] * (1 - alpha[..., None])
+    canvas[..., :3] += shade                                # premultiplied, under the icon
+    canvas[..., 3] = 255 * (alpha + edge * (1 - alpha))
+    canvas[..., :3] /= np.maximum(canvas[..., 3:4] / 255, 1e-6)
+    return np.clip(canvas, 0, 255).astype(np.uint8)
+
+
+def labelled(glyph: np.ndarray, label: str, size: int = 64) -> np.ndarray:
+    """`glyph` over `label` (white letters on a dark outline), in a size x size square. RGBA."""
+    scale = 2
+    letters = glyphs(label, scale, pad=1)
+    outline = np.zeros_like(letters)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            outline |= np.roll(np.roll(letters, dy, 0), dx, 1)
+    side = size - letters.shape[0]
+    canvas = np.zeros((size, size, 4), np.float64)
+    left = (size - side) // 2
+    canvas[:side, left:left + side] = resized(glyph, side)
+    canvas[..., :3] /= np.maximum(canvas[..., 3:4] / 255, 1e-6)
+    top, x = side, (size - letters.shape[1]) // 2
+    area = canvas[top:top + letters.shape[0], x:x + letters.shape[1]]
+    area[outline] = (15, 15, 15, 220)
+    area[letters] = (255, 255, 255, 255)
+    return np.clip(canvas, 0, 255).astype(np.uint8)
 
 
 def numbered(image: np.ndarray, digit: str) -> np.ndarray:
@@ -1266,6 +1334,22 @@ def layouts(cat, drawn: poptracker_regions.Drawn | None = None) -> dict:
             pieces.append({"type": "item", "item": f"{code(item)}_piece", "canvas_left": left, "canvas_top": top,
                            "width": image.shape[1], "height": image.shape[0]})
         regions = {"type": "canvas", "width": background[1], "height": background[0], "content": pieces}
+        # regional_runes: the mini-map, each region its four runes in a square on its
+        # centre, as the game's map shows them under its tower (regional_marks).
+        side, gap = RUNE_MARK, 1
+        marks = [{"type": "item", "item": "hyrule_regions", "canvas_left": 0, "canvas_top": 0,
+                  "width": background[1], "height": background[0]}]
+        for region in order:
+            x, y = drawn.centres[region]
+            for index, rune in enumerate(cat.REGIONAL_RUNES):
+                left = min(max(x - side - gap + (index % 2) * (side + 2 * gap), 0), background[1] - side)
+                top = min(max(y - side - gap + (index // 2) * (side + 2 * gap), 0), background[0] - side)
+                marks.append({"type": "item", "item": code(cat.regional_rune(rune, region)),
+                              "canvas_left": left, "canvas_top": top, "width": side, "height": side})
+        regional_layout = {"type": "canvas", "width": background[1], "height": background[0], "content": marks}
+    else:
+        regional_layout = {"type": "itemgrid", "item_margin": "2,2", "item_size": "30,30",
+                           "h_alignment": "center", "rows": regional}
     return {
         "item_grid": {"type": "itemgrid", "item_margin": "3,3", "item_size": "40,40",
                       "h_alignment": "center", "rows": grid},
@@ -1273,8 +1357,7 @@ def layouts(cat, drawn: poptracker_regions.Drawn | None = None) -> dict:
                         "rows": [toggle_codes()[:6], toggle_codes()[6:]]},
         "region_tiles": {"type": "itemgrid", "item_margin": "3,3", "item_size": f"{width},{height}",
                          "h_alignment": "center", "rows": tiles},
-        "regional_runes": {"type": "itemgrid", "item_margin": "2,2", "item_size": "30,30",
-                           "h_alignment": "center", "rows": regional},
+        "regional_runes": regional_layout,
         "tracker_default": {"type": "container", "background": "#00000000", "content": {
             "type": "dock", "dropshadow": True, "content": [
                 {"type": "dock", "dock": "left", "v_alignment": "stretch", "content": [
@@ -1451,6 +1534,7 @@ def build(content: Path | None, output: Path, icons: Path = ICONS_FOLDER) -> tup
     update = update_content()
     found = {**ui_icons(update), **stock_icons(update), **project_icons(), **game_icons(icons)}
     found.update(horse_coats(found))
+    found.update(regional_icons(cat, found))
     item_entries, images, item_ids = items(cat, found)
     left, top, right, bottom = crop_box({**positions, **{name: at for name, _kind, _rows, at
                                                          in small_marks(cat, positions)}})
@@ -1484,6 +1568,8 @@ def build(content: Path | None, output: Path, icons: Path = ICONS_FOLDER) -> tup
     alpha = np.full(crop.shape[:2] + (1,), 255, dtype=np.uint8)
     images["images/map.png"] = np.concatenate([crop, alpha], 2)
     drawn = regions_panel(cat, image, (left, top, right, bottom), lookup) if game_map else None
+    if drawn:
+        images.update({f"images/items/{key}.png": mark for key, mark in regional_marks(cat, found).items()})
     region_entries, region_images = region_items(cat, drawn)
     item_entries += region_entries
     images.update(region_images)

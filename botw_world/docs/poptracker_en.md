@@ -98,9 +98,11 @@ game's own colours. With `region_lock`, a region whose map is received but that 
 hatched. The Great Plateau is always lit. A left click marks a map by hand. When the map is a plain grid (see
 below), the panel is one plain label per region instead.
 
-With `regional_runes`, the panel's "Regional runes" tab holds a button for each rune in each region: the region's
-label, in the rune's colour (Magnesis red, Remote Bomb blue, Stasis yellow, Cryonis cyan). A copy received lights
-its button and the rune's own in the items, and a location asks for the copy of its region.
+With `regional_runes`, the panel's "Regional runes" tab holds a button for each rune in each region. On the
+mini-map, each region shows its four runes, as the game's map shows them under its tower: a rune's icon, or a
+disc of its colour with no icons added (Magnesis red, Remote Bomb blue, Stasis yellow, Cryonis cyan). Without the
+game's map, a grid of the regions' labels. A copy received lights its button and the rune's own in the items,
+and a location asks for the copy of its region.
 
 The big map shows the regions too: their borders, their names, and a large diamond in a gold ring in each. Red,
 its map is not received; yellow, with `region_lock` only, its map is received but the region is not reached yet;
