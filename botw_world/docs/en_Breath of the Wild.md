@@ -32,7 +32,7 @@ In the player's YAML file. The Archipelago Launcher writes a template with "Gene
 | Songs of the Champions' Ballad | 4 |
 | Beedle's shops (option) | 0 to 32 |
 | Village stalls (option) | 0 to 28 |
-| Chests: 1,180 on the surface, 174 in the shrines, 35 in the Divine Beasts (option `chest_sanity`) | 0 or 1,389 |
+| Chests: 1,176 on the surface, 174 in the shrines, 35 in the Divine Beasts (option `chest_sanity`) | 0 or 1,385 |
 | Koroks (option `korok_sanity`) | 0 to 900 |
 | Side quests (option `side_quest_sanity`) | 0 or 73 |
 | Shrine quests (option `shrine_quest_sanity`) | 0 or 42 |

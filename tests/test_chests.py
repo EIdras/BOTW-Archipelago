@@ -88,12 +88,28 @@ class WorldTests(unittest.TestCase):
         requires = {row["name"]: row["requires"] for row in rows}
         # Under a boulder: on it (StackLink), or watched by an observer that hides the chest (ForbidAttention).
         # Two chests may share one boulder's link, or have none: the boulder right above counts.
+        # Deya Village Ruins': behind two boulders tied to it by a SyncLink only (EXTRA).
         self.assertEqual({name for name, items in requires.items() if "Progressive Stasis" in items},
-                         {"Great Plateau - Stone Chest 4", "Deya Lake - Stone Chest 1",
+                         {"Great Plateau - Stone Chest 4", "Deya Lake - Stone Chest 1", "Deya Village Ruins - Stone Chest",
                           *(f"Riola Spring - Wooden Chest {n}" for n in (3, 4)),
                           *(f"Corta Lake - Wooden Chest {n}" for n in (1, 2, 3, 4))})
         # Under an iron plate an observer watches.
         self.assertEqual(requires["East Post Ruins - Stone Chest 2"], ["Magnesis"])
+
+    def test_a_chest_in_a_cave_behind_a_cracked_wall_takes_bombs(self):
+        rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
+        requires = {row["name"]: row["requires"] for row in rows}
+        # The wall stands 3.7 to 6.2 m in front of the chest.
+        for name in ("Great Plateau - Stone Chest 1", "Great Plateau - Iron Chest 6", "Harfin Valley - Stone Chest"):
+            self.assertIn("Progressive Remote Bomb", requires[name], name)
+
+    def test_the_chests_nobody_reaches_are_left_out_and_no_name_moves(self):
+        rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
+        self.assertFalse({row["flag"] for row in rows} & set(chest_locations.UNREACHABLE))
+        names = {row["name"] for row in rows}
+        # Named with the others before they are left out: their neighbours keep their numbers.
+        self.assertTrue({"Hateno Village - Iron Chest 2", "Rassla Lake - Iron Chest 6"} <= names)
+        self.assertFalse({"Hateno Village - Iron Chest 1", "Rassla Lake - Iron Chest 5"} & names)
 
     def test_a_wooden_chest_on_water_takes_cryonis(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
@@ -121,7 +137,8 @@ class WorldTests(unittest.TestCase):
         shrines = [row for row in rows if row.get("dungeon") and not row.get("sent_with")]
         beasts = [row for row in rows if row.get("sent_with")]
         # Left out too: the Warm Doublet's chest, two of a Lake Saria puzzle's, the Xenoblade collaboration's three.
-        self.assertEqual(len(field), chests.CHEST_COUNT - len(chest_locations.INACCESSIBLE) - 6)
+        self.assertEqual(len(field), chests.CHEST_COUNT - len(chest_locations.INACCESSIBLE)
+                         - len(chest_locations.UNREACHABLE) - 6)
         # The base game's 186 shrine chests but their 12 small keys; the DLC's 19 are numbered, not yet locations.
         self.assertEqual(len(shrines), 174)
         self.assertEqual([row["number"] for row in rows], sorted({row["number"] for row in rows}))
@@ -240,7 +257,7 @@ class MapUnitTests(unittest.TestCase):
                 for row in json.loads(path.read_text(encoding="utf-8"))]
         towns = chests.located({"slot_data": {"chest_areas": ["Towns"]}})
         self.assertEqual(towns, {row["number"] for row in rows if row["area"] == "Towns"})
-        self.assertEqual(len(towns), 33)
+        self.assertEqual(len(towns), 32)
         both = chests.located({"slot_data": {"chest_areas": ["Shrines"], "sanity_regions": ["Great Plateau"]}})
         self.assertEqual(both, {row["number"] for row in rows
                                 if row["area"] == "Shrines" and row["region"] == "Great Plateau"})

@@ -14,7 +14,7 @@ presented by the game itself.
 
 ## Highlights
 
-- **Up to 2,857 locations**: the 120 shrines, the 15 towers, the Great Fairies, the Divine Beasts, the Master Sword,
+- **Up to 2,853 locations**: the 120 shrines, the 15 towers, the Great Fairies, the Divine Beasts, the Master Sword,
   Purah's rune upgrades, the Champions' Ballad and, optionally, Beedle's shops, the village stalls, the chests (Master
   Mode's too), the Koroks, the side and shrine quests, the Goddess Statues' offerings and the field bosses.
 - **Delivered by the game**: the item window, the Sheikah Slate's rune download, the champions' ability windows, the

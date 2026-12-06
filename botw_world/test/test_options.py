@@ -239,12 +239,15 @@ class TestChestProgression(BotwTestBase):
                     if loc.progress_type == LocationProgressType.EXCLUDED}
         self.assertEqual(excluded & self.world.location_name_groups["Chests"],
                          {row["name"] for row in CHESTS if row["no_progression"]})
-        self.assertEqual(len(CHESTS) - len(excluded), 1336)
+        self.assertEqual(len(CHESTS) - len(excluded), 1332)
 
     def test_a_gerudo_town_chest_asks_for_the_gerudo_set(self) -> None:
-        town = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
+        guarded = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
+        town = [row for row in guarded if row["name"].startswith("Gerudo Town - ")]
         self.assertEqual(len(town), 4)
-        self.assertTrue(all(row["name"].startswith("Gerudo Town - ") for row in town))
+        # And the Yiga Clan Hideout's, whose doors open once Riju, in the town, sends Link there.
+        self.assertEqual({row["name"].split(" - ")[0] for row in guarded}, {"Gerudo Town", "Yiga Clan Hideout"})
+        self.assertEqual(len(guarded), 4 + 13)
         self.assertIn((("Gerudo Set",), 1), requirements(town[0]))
 
     def test_no_buried_chest_holds_progression_in_the_first_half(self) -> None:
@@ -484,14 +487,14 @@ class TestChestAreas(BotwTestBase):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertEqual(names & self.world.location_name_groups["Chests"],
                          {row["name"] for row in CHESTS if row["area"] in {"Towns", "Hyrule Castle"}})
-        self.assertEqual(len(self.world.chests), 33 + 69)
+        self.assertEqual(len(self.world.chests), 32 + 69)
         self.assertIn("Gerudo Town - Buried Chest 5", {row["name"] for row in self.world.chests})
         self.assertIn("Hyrule Castle Moat - Stone Chest 6", {row["name"] for row in self.world.chests})
         self.assertEqual(self.world.fill_slot_data()["chest_areas"], ["Hyrule Castle", "Towns"])
 
     def test_the_kinds_of_places(self) -> None:
         self.assertEqual(Counter(row["area"] for row in CHESTS),
-                         {"Overworld": 1078, "Towns": 33, "Hyrule Castle": 69, "Shrines": 174, "Divine Beasts": 35})
+                         {"Overworld": 1075, "Towns": 32, "Hyrule Castle": 69, "Shrines": 174, "Divine Beasts": 35})
         self.assertEqual({row["area"] for row in MASTER_CHESTS}, {"Overworld"})
 
     def test_with_the_regions(self) -> None:

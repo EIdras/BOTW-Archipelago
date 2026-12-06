@@ -335,7 +335,7 @@ class StatueOfferings(Range):
 
 
 class ChestSanity(Choice):
-    """Whether the chests of Hyrule's surface (1,180), of its shrines (174) and of
+    """Whether the chests of Hyrule's surface (1,176), of its shrines (174) and of
     the Divine Beasts (35) are locations.
     off: they are not.
     check_only: opening a chest sends its location's item; the chest keeps its own

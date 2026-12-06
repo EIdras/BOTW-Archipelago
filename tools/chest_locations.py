@@ -36,17 +36,18 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
     when it hides the chest (a ForbidAttention link: MOVED_BY);
     bombs behind a cracked wall or under breakable rocks (BREAKABLE); what the
     saved flag that creates a chest stands for (CREATING_FLAGS: a Divine Beast
-    freed, every shrine cleared, Master Kohga beaten); what the guards of an
-    area ask for (GUARDED: Gerudo Town's, the Gerudo Set);
+    freed, every shrine cleared, Master Kohga beaten); what entering an area
+    asks for (GUARDED: Gerudo Town's guards and the Yiga Clan Hideout's doors,
+    the Gerudo Set);
   * no_progression: "quest" (EX treasures, and chests a side quest creates),
     "fight" (created once a Lynel or a Stalnox is beaten), "spawned" (a puzzle
     of its own creates it), "ice" (frozen: no fire source is an item of the
     world), "rock" (under a boulder to push).
 
 Left out, so that no location waits on them (the pack leaves their contents):
-chests nobody can reach (INACCESSIBLE); those that something the player does
-can take away, a Delete link or a negated or exclusive condition in what creates
-them (NEGATING): the Warm Doublet's, there only if the old man did not give it,
+chests nobody can reach (INACCESSIBLE, UNREACHABLE); those that something the
+player does can take away, a Delete link or a negated or exclusive condition in what
+creates them (NEGATING): the Warm Doublet's, there only if the old man did not give it,
 and two of a Lake Saria puzzle's; and the Xenoblade Chronicles 2 collaboration's
 (COLLABORATION), which the Wii U was never seen to show.
 
@@ -82,8 +83,13 @@ FIELD_AREAS = "Ecosystem/FieldMapArea.sbeco"
 AREA_DATA = "Ecosystem/AreaData.sbyml"
 BURNING = ("EldinClimateLv1", "EldinClimateLv2")
 # What a few chests take that no data of the map shows: Forest of Spirits' two, on a wooden platform
-# over a mud pond near Oman Au, where Link neither swims nor climbs: an ice block from Cryonis.
-EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis",), "MainField_TBox_Field_Stone_3791240011": ("Cryonis",)}
+# over a mud pond near Oman Au, where Link neither swims nor climbs: an ice block from Cryonis;
+# Deya Village Ruins', behind two boulders that share its SyncLink: Stasis; the Great Plateau's
+# Stone Chest 3, in a gorge under the Plateau's rim, as low as the field outside: the Paraglider
+# (which the logic asks of every region but the Great Plateau).
+EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis",), "MainField_TBox_Field_Stone_3791240011": ("Cryonis",),
+         "MainField_TBox_Field_Stone_1468292364": ("Progressive Stasis",),
+         "MainField_TBox_Field_Stone_1057130287": ("Paraglider",)}
 # Out of reach in every game (The Cutting Room Floor), and Aris Beach's two
 # candidates until the Sensor+ says which one is its unreachable chest.
 INACCESSIBLE = {
@@ -92,10 +98,21 @@ INACCESSIBLE = {
     "MainField_TBox_Field_Iron_797448374": "Aris Beach, one of two candidates",
     "MainField_TBox_Field_Iron_2325715544": "Aris Beach, one of two candidates",
 }
+# Out of reach too, found once the chests had their names (players' reports; far under the
+# ground of tools/terrain.py, outside Hyrule Castle): named with the others, then left out,
+# so that no other chest's name moves.
+UNREACHABLE = {
+    "MainField_TBox_Field_Iron_2136309676": "under Hateno Village's pond, 90 m under the ground",
+    "MainField_TBox_Field_Iron_2509664128": "under Rassla Lake, 89 m under the ground",
+    "MainField_TBox_Field_Wood_1781413350": "under the map, northwest of Toto Lake",
+    "MainField_TBox_Field_Iron_1655335696": "under the sea floor off Aris Beach, 84 m under the ground",
+}
 # A chest created when one of these breaks (a Create link fed by it through tags),
-# one within NEAR of a cracked wall or rocks (across, then up or down) and one
-# under a rock cover take bombs: a hammer is a sequence break.
+# one within WALL_NEAR of a cracked wall or rocks (around, then up or down: a cave's
+# wall stands a few metres in front of its chest) and one under a rock cover take
+# bombs: a hammer is a sequence break. NEAR: a Korok's (tools/korok_locations.py).
 BREAKABLE = ("WallCrack", "Obj_RockBroken_", "Obj_RockCover")
+WALL_NEAR = (7.0, 3.0)
 NEAR = (2.5, 3.0)
 TAGS = ("LinkTag", "SwitchTimeLag", "EventTag", "AreaCulling")
 NEGATING = ("LinkTagNAnd", "LinkTagNOr", "LinkTagXOr")
@@ -124,15 +141,17 @@ CREATING_FLAGS = {
     "AoC_HardMode_Enabled": (),                         # Master Mode, which master_mode asks for
     "Wind_Relic_": ("Freed - Divine Beast Vah Medoh",),
     "Fire_Relic_": ("Freed - Divine Beast Vah Rudania",),
-    "AssassinBoss_": ("Magnesis",),                     # Master Kohga's fight
+    "AssassinBoss_": ("Gerudo Set", "Magnesis"),        # Master Kohga's fight, in the hideout (GUARDED)
     "CompleteDungeon_": (ALL_SHRINES,),
     "HatenoMini_": "quest", "TaiyoBox_": "quest", "KorinBox_": "quest",
     "Gerudo_tsukamidake_": "quest", "OneHundred_": "quest",
 }
 COLLABORATION = "CollaborationShootingStar_"
-# The areas whose guards turn Link out (a box Area, by its HashId): what entering
-# asks. Gerudo Town's, the largest of the boxes around the town, as its stalls.
-GUARDED = {740973166: "Gerudo Set"}
+# The areas Link cannot enter at first (a box Area, by its HashId): what entering asks.
+# Gerudo Town's, whose guards turn him out: the largest of the boxes around the town, as
+# its stalls. The Yiga Clan Hideout's, the box around its halls, whose doors open once Riju,
+# in the town, asks for the Thunder Helm (the saved flag Electric_Relic_Search).
+GUARDED = {740973166: "Gerudo Set", 3510588882: "Gerudo Set"}
 # The actors whose end creates chests, through tags: what each asks.
 CREATING_ACTORS = {"Animal_Dog_": None, "Enemy_": "fight", **{name: BOMBS for name in BREAKABLE}}
 KINDS = {"TBox_Field_Wood": "Wooden", "TBox_Field_Stone": "Stone", "TBox_Field_Enemy": "Skull"}
@@ -525,8 +544,8 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
                 or any(name.startswith("FldObj_PushRockIron") for name in over):
             requires.add("Magnesis")
         if "Obj_RockCover" in below or any(
-                abs(float(other["Translate"][0]) - x) < NEAR[0] and abs(float(other["Translate"][2]) - z) < NEAR[0]
-                and abs(float(other["Translate"][1]) - y) < NEAR[1] for other in breakables):
+                math.hypot(float(other["Translate"][0]) - x, float(other["Translate"][2]) - z) < WALL_NEAR[0]
+                and abs(float(other["Translate"][1]) - y) < WALL_NEAR[1] for other in breakables):
             requires.add(BOMBS)
         if any(name.startswith(ROCK) for name in over):
             requires.add(STASIS)
@@ -553,6 +572,7 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
                     "requires": sorted(requires), "no_progression": reason})
     marks = places(game, bootup)
     name_chests(out, marks, lambda x, z: named[towers.at(x, z)])
+    out = [row for row in out if row["flag"] not in UNREACHABLE]
     castle = {name for name, x, z in marks if math.dist((x, z), CASTLE[0]) <= CASTLE[1]}
     if not master:
         out += shrine_rows(game, base) + beast_rows(game)

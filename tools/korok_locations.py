@@ -53,9 +53,11 @@ LINK_TAGS = ("LinkTag", "SwitchTag", "AreaObserver", "EventTag", "TimerTag", "Si
 DEPTH = 4
 IRON = ("Obj_BoxIron", "Obj_BoardIron", "FldObj_Chain", "FldObj_PushRockIron", "FldObj_KorokStoneLift")
 # What a few Koroks take that their links do not show: the Paraglider for Mount Hylia - Korok 4
-# (the logic asks it of every region but the Great Plateau), and Magnesis for River of the Dead -
-# Korok 1, under a pier, reached on a metal platform.
+# and for Eastern Abbey - Korok 2, at the foot of the Plateau's east wall, outside it (the logic
+# asks it of every region but the Great Plateau), and Magnesis for River of the Dead - Korok 1,
+# under a pier, reached on a metal platform.
 EXTRA = {"MainField_Npc_HiddenKorokFly_3618750795": ("Paraglider",),
+         "MainField_Npc_HiddenKorokGround_149758959": ("Paraglider",),
          "MainField_Npc_HiddenKorokFly_3434613859": ("Magnesis",)}
 NO_PROGRESSION = {"IceWall": "ice", "Obj_Plant_IvyBurn": "fire"}
 
