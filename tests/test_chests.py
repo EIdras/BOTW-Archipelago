@@ -103,6 +103,16 @@ class WorldTests(unittest.TestCase):
         for name in ("Great Plateau - Stone Chest 1", "Great Plateau - Iron Chest 6", "Harfin Valley - Stone Chest"):
             self.assertIn("Progressive Remote Bomb", requires[name], name)
 
+    def test_an_iron_chest_takes_magnesis_only_buried_or_sunk(self):
+        rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
+        requires = {row["name"]: row["requires"] for row in rows}
+        # On land, behind a waterfall or by a shrine: opened as any other.
+        for name in ("Great Plateau - Iron Chest 1", "Cora Lake - Iron Chest 2", "Forest of Spirits - EX Chest"):
+            self.assertNotIn("Magnesis", requires[name], name)
+        # 2.5 m under a lake's surface; in the ground.
+        for name in ("Cora Lake - Iron Chest 1", "Cora Lake - Buried Chest"):
+            self.assertIn("Magnesis", requires[name], name)
+
     def test_the_chests_nobody_reaches_are_left_out_and_no_name_moves(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
         self.assertFalse({row["flag"] for row in rows} & set(chest_locations.UNREACHABLE))

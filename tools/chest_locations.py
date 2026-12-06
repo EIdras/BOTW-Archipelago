@@ -29,7 +29,8 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
   * sent_with: a Divine Beast's chest, which cannot be opened once the beast is
     freed (no beast can be entered again, and the Champions' Ballad deletes its
     chests): the location whose check also sends it, by the client;
-  * requires: Magnesis for an iron chest (buried, sunk or under an iron block);
+  * requires: Magnesis for an iron chest buried or sunk (UNDER, tools/terrain.py)
+    or under an iron block (one on land, Link opens as any other);
     Stasis under a boulder (ROCK), Magnesis under an iron one, linked to the chest or
     right above it; Cryonis for a wooden chest that floats (FLOAT, tools/terrain.py); what
     the map does not show (EXTRA); what moving the actor an observer watches takes,
@@ -129,6 +130,9 @@ ON = (1.0, 1.0, 3.5)
 # stand on (pushing the chest to the shore with bombs or arrows is a trick the logic does not ask).
 FLOAT = (0.5, 1.0)                  # metres under the surface, metres of water at least
 CRYONIS = "Cryonis"
+# An iron chest takes Magnesis buried (its kind, or more than 0.3 m under the ground: those on it are
+# at -0.1 to +0.2 m) or sunk (under the water's surface at all): on land, Link opens it as any other.
+UNDER = (0.3, 0.0)                  # metres under the ground, metres under the water
 # What moving an actor that a puzzle watches by its name (an ActorObserverTag's ActorName) takes.
 MOVED_BY = {ROCK: STASIS, "Obj_BoardIron": "Magnesis", "Obj_BoxIron": "Magnesis",
             "FldObj_PushRockIron": "Magnesis", **{name: BOMBS for name in BREAKABLE}}
@@ -453,6 +457,13 @@ def watched(obj) -> str:
     return str(obj["!Parameters"]["ActorName"]) if "ActorName" in obj["!Parameters"] else ""
 
 
+def under(terrain: Terrain, x: float, y: float, z: float) -> bool:
+    """Whether an iron chest at (x, y, z) is buried or sunk (UNDER)."""
+    water, ground = terrain.water(x, z), terrain.ground(x, z)
+    return ground is not None and ground - y > UNDER[0] or \
+        water is not None and ground is not None and water > ground and water - y > UNDER[1]
+
+
 def floats(terrain: Terrain, x: float, y: float, z: float) -> bool:
     """Whether a wooden chest at (x, y, z) floats, or would once freed (FLOAT)."""
     water, ground = terrain.water(x, z), terrain.ground(x, z)
@@ -540,7 +551,7 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
                [rule(CREATING_ACTORS, name, flag) for name in actors]
         requires = {name for ask in asks if isinstance(ask, tuple) for name in ask}
         requires |= {ask for ask in asks if ask == BOMBS}
-        if str(obj["UnitConfigName"]).startswith("TBox_Field_Iron") or kind == "Buried" \
+        if kind == "Buried" or str(obj["UnitConfigName"]).startswith("TBox_Field_Iron") and under(terrain, x, y, z) \
                 or any(name.startswith("FldObj_PushRockIron") for name in over):
             requires.add("Magnesis")
         if "Obj_RockCover" in below or any(
