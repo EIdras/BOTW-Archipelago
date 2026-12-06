@@ -83,12 +83,14 @@ MASTER_KIND = "Master Mode "
 FIELD_AREAS = "Ecosystem/FieldMapArea.sbeco"
 AREA_DATA = "Ecosystem/AreaData.sbyml"
 BURNING = ("EldinClimateLv1", "EldinClimateLv2")
-# What a few chests take that no data of the map shows: Forest of Spirits' two, on a wooden platform
-# over a mud pond near Oman Au, where Link neither swims nor climbs: an ice block from Cryonis;
-# Deya Village Ruins', behind two boulders that share its SyncLink: Stasis; the Great Plateau's
-# Stone Chest 3, in a gorge under the Plateau's rim, as low as the field outside: the Paraglider
-# (which the logic asks of every region but the Great Plateau).
-EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis",), "MainField_TBox_Field_Stone_3791240011": ("Cryonis",),
+# What a few chests take that no data of the map shows ("/": either): Forest of Spirits' two, on a
+# wooden platform over a mud pond near Oman Au, where Link neither swims nor climbs: an ice block
+# from Cryonis, or an iron plate from near the shrine laid as a bridge with Magnesis; Deya Village
+# Ruins', behind two boulders that share its SyncLink: Stasis; the Great Plateau's Stone Chest 3, in
+# a gorge under the Plateau's rim, as low as the field outside: the Paraglider (which the logic asks
+# of every region but the Great Plateau).
+EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis/Magnesis",),
+         "MainField_TBox_Field_Stone_3791240011": ("Cryonis/Magnesis",),
          "MainField_TBox_Field_Stone_1468292364": ("Progressive Stasis",),
          "MainField_TBox_Field_Stone_1057130287": ("Paraglider",)}
 # Out of reach in every game (The Cutting Room Floor), and Aris Beach's two

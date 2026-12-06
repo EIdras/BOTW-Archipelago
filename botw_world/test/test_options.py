@@ -241,6 +241,10 @@ class TestChestProgression(BotwTestBase):
                          {row["name"] for row in CHESTS if row["no_progression"]})
         self.assertEqual(len(CHESTS) - len(excluded), 1332)
 
+    def test_a_chest_asks_for_one_of_its_ways(self) -> None:
+        chest = next(row for row in CHESTS if row["name"] == "Forest of Spirits - Stone Chest 1")
+        self.assertIn((("Cryonis", "Magnesis"), 1), requirements(chest))
+
     def test_a_gerudo_town_chest_asks_for_the_gerudo_set(self) -> None:
         guarded = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
         town = [row for row in guarded if row["name"].startswith("Gerudo Town - ")]

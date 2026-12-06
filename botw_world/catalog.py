@@ -219,7 +219,8 @@ def requirements(row: dict) -> tuple[tuple[tuple[str, ...], int], ...]:
     needed and "/" the ways of which one is enough ("Magnesis/Stasis"). A player
     may always do more than the logic asks (elixirs instead of armour): the logic
     only promises what it can rely on. A chest's are in its row of data/chests.json:
-    the heat of its place and the runes the map says it takes; a chest inside a
+    the heat of its place and what the map says it takes, each of its requires
+    one group ("/" again between ways: "Cryonis/Magnesis"); a chest inside a
     shrine or a Divine Beast has that location's row, with every rune (which one a
     side chest takes, no data tells). A Korok's, a side quest's and a boss's are in its
     row of data/koroks.json, data/quests.json or data/bosses.json, as a chest's of the surface (a quest's may
@@ -231,7 +232,7 @@ def requirements(row: dict) -> tuple[tuple[tuple[str, ...], int], ...]:
         shrines = [loc["name"] for loc in LOCATIONS if "Shrine" in categories(loc)]
         return tuple(groups + [((f"Cleared - {shrine}",), 1) for name in row["requires"] if name == ALL_SHRINES
                                for shrine in shrines]
-                     + [((name,), 1) for name in row["requires"] if name != ALL_SHRINES])
+                     + [(tuple(name.split("/")), 1) for name in row["requires"] if name != ALL_SHRINES])
     logic = {**LOGIC[row["dungeon"]], "runes": "all"} if row["category"] == "Chest" \
         else LOGIC[row["shrine"]] if row["category"] == "Quest" \
         else LOGIC[row["ballad"]] if row["category"] == "Boss" else LOGIC[row["name"]]
@@ -266,6 +267,11 @@ def surface(row: dict) -> bool:
     Korok, a side quest, a boss but a Ballad trial's), not in a location's row of data/logic.csv."""
     return row["category"] in ("Chest", "Korok", "Quest", "Boss") and not row.get("dungeon") \
         and not row.get("shrine") and not row.get("ballad")
+
+
+def required_names(row: dict) -> set[str]:
+    """Every name a surface row's requires holds, each of its ways ("/")."""
+    return {name for entry in row["requires"] for name in entry.split("/")}
 
 
 def required_items(row: dict) -> set[str]:
@@ -329,7 +335,7 @@ def _check_chests() -> None:
              *(f"Freed - {row['name']}" for row in LOCATIONS if "Divine Beast" in categories(row))}
     for row in every:
         inside = [row[key] for key in ("dungeon", "sent_with") if row.get(key) is not None]
-        if row["region"] not in regions or not set(row["requires"]) <= known or not set(inside) <= set(LOGIC):
+        if row["region"] not in regions or not required_names(row) <= known or not set(inside) <= set(LOGIC):
             raise ValueError(f"{row['name']}: unknown region, shrine, Divine Beast or requirement")
 
 
@@ -344,7 +350,7 @@ def _check_koroks() -> None:
         raise ValueError("Korok ids overlap the chests'")
     regions, known = {row["region"] for row in LOCATIONS}, {row["name"] for row in ITEMS}
     for row in KOROKS:
-        if row["region"] not in regions or not set(row["requires"]) <= known:
+        if row["region"] not in regions or not required_names(row) <= known:
             raise ValueError(f"{row['name']}: unknown region or requirement")
 
 
@@ -363,7 +369,7 @@ def _check_quests() -> None:
     known = {*(row["name"] for row in ITEMS), *(f"Cleared - {name}" for name in shrines),
              *(f"Freed - {row['name']}" for row in LOCATIONS if "Divine Beast" in categories(row))}
     for row in QUESTS:
-        if row["region"] not in regions or not set(row["requires"]) <= known \
+        if row["region"] not in regions or not required_names(row) <= known \
                 or not set(row["maps"]) <= set(MAPS.values()) - {MAPS.get(row["region"])} \
                 or row["kind"] not in ("Side", "Shrine") or (row["kind"] == "Shrine") != ("shrine" in row) \
                 or "shrine" in row and shrines.get(row["shrine"]) != row["region"]:

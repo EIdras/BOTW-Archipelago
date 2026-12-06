@@ -130,11 +130,11 @@ class WorldTests(unittest.TestCase):
         self.assertEqual(floating["River of the Dead - Wooden Chest 1"], ["Cryonis"])
         self.assertEqual(floating["Rodai Lake - Wooden Chest 1"], ["Cryonis", "Magnesis"])
 
-    def test_the_platform_over_the_mud_near_oman_au_takes_cryonis(self):
+    def test_the_platform_over_the_mud_near_oman_au_takes_cryonis_or_magnesis(self):
         rows = {row["name"]: row["requires"] for row in json.loads(
             (ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))}
-        self.assertEqual(rows["Forest of Spirits - Stone Chest 1"], ["Cryonis"])
-        self.assertEqual(rows["Forest of Spirits - Stone Chest 2"], ["Cryonis"])
+        self.assertEqual(rows["Forest of Spirits - Stone Chest 1"], ["Cryonis/Magnesis"])
+        self.assertEqual(rows["Forest of Spirits - Stone Chest 2"], ["Cryonis/Magnesis"])
 
     def test_the_world_numbers_its_chests_as_the_pack(self):
         rows = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))

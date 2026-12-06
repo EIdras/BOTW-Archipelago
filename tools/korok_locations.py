@@ -19,7 +19,8 @@ order of their flags from 1:
     chests' ROCK: rolled into a hole, pushed up a slope), Magnesis for an iron plate, box, block or
     chain (IRON: by a Korok well, a chained iron ball to lift out of the mud into a stump; the
     metal block missing from a set to match); the Gerudo Set inside Gerudo Town (the chests'
-    GUARDED); and for a few, what their links do not show (EXTRA);
+    GUARDED); for a few, what their links do not show (EXTRA), or what players found
+    they take instead (SHEET); "/" between the ways of which one is enough;
   * no_progression: "ice" (behind an ice wall) or "fire" (behind ivy to burn): no
     fire source is an item of the world.
 
@@ -53,12 +54,21 @@ LINK_TAGS = ("LinkTag", "SwitchTag", "AreaObserver", "EventTag", "TimerTag", "Si
 DEPTH = 4
 IRON = ("Obj_BoxIron", "Obj_BoardIron", "FldObj_Chain", "FldObj_PushRockIron", "FldObj_KorokStoneLift")
 # What a few Koroks take that their links do not show: the Paraglider for Mount Hylia - Korok 4
-# and for Eastern Abbey - Korok 2, at the foot of the Plateau's east wall, outside it (the logic
-# asks it of every region but the Great Plateau), and Magnesis for River of the Dead - Korok 1,
-# under a pier, reached on a metal platform.
+# (the logic asks it of every region but the Great Plateau), and Magnesis for River of the Dead -
+# Korok 1, under a pier, reached on a metal platform.
 EXTRA = {"MainField_Npc_HiddenKorokFly_3618750795": ("Paraglider",),
-         "MainField_Npc_HiddenKorokGround_149758959": ("Paraglider",),
          "MainField_Npc_HiddenKorokFly_3434613859": ("Magnesis",)}
+# What players found a few Koroks take, in place of what their links say ("/": either; the community
+# logic sheet, its Expected column, checked in game where said). Eastern Abbey's two, under iron doors:
+# Magnesis, or Stasis and a blow; the second, at the foot of the Plateau's east wall, outside it, the
+# Paraglider too. Bridge of Hylia - Korok 5, under a rock cover: Magnesis, Stasis or bombs. Six whose
+# boulder (FldObj_PushRock_A_M_01) Link pushes by hand into its ring (in game: Finra Woods): nothing.
+SHEET = {"MainField_Npc_HiddenKorokGround_379311799": ("Magnesis/Progressive Stasis",),
+         "MainField_Npc_HiddenKorokGround_149758959": ("Magnesis/Progressive Stasis", "Paraglider"),
+         "MainField_Npc_HiddenKorokGround_1748713013": ("Magnesis/Progressive Remote Bomb/Progressive Stasis",),
+         **{flag: () for flag in ("MainField_Npc_HiddenKorokGround_2443011612", "MainField_Npc_HiddenKorokFly_3665083853",
+                                  "MainField_Npc_HiddenKorokFly_3278671227", "MainField_Npc_HiddenKorokFly_2672225838",
+                                  "MainField_Npc_HiddenKorokFly_857151736", "MainField_Npc_HiddenKorokFly_3038274648")}}
 NO_PROGRESSION = {"IceWall": "ice", "Obj_Plant_IvyBurn": "fire"}
 
 
@@ -141,7 +151,7 @@ def rows(game) -> list[dict]:
         nearby = [other for dx in (-1, 0, 1) for dz in (-1, 0, 1)
                   for other in grid.get((cell(obj)[0] + dx, cell(obj)[1] + dz), ())]
         requires, reason = requirements(obj, puzzles[flag], nearby, guarded)
-        requires = sorted({*requires, *EXTRA.get(flag, ())})
+        requires = sorted(SHEET[flag] if flag in SHEET else {*requires, *EXTRA.get(flag, ())})
         out.append({"number": numbers[flag], "flag": flag, "kind": kind, "region": named[towers.at(x, z)],
                     "name": None,                       # name_rows
                     "position": [round(x, 1), round(y, 1), round(z, 1)],

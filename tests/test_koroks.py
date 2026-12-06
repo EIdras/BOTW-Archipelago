@@ -33,8 +33,11 @@ class KorokDataTests(unittest.TestCase):
 
     def test_what_the_puzzles_take(self):
         self.assertEqual(collections.Counter(tuple(row["requires"]) for row in ROWS),
-                         {(): 711, ("Progressive Remote Bomb",): 53, ("Magnesis",): 99,
-                          ("Progressive Stasis",): 34, ("Magnesis", "Paraglider"): 2, ("Gerudo Set",): 1})
+                         {(): 717, ("Progressive Remote Bomb",): 52, ("Magnesis",): 98,
+                          ("Progressive Stasis",): 28, ("Magnesis", "Paraglider"): 1, ("Gerudo Set",): 1,
+                          # What players found (SHEET): either way, "/".
+                          ("Magnesis/Progressive Stasis",): 1, ("Magnesis/Progressive Stasis", "Paraglider"): 1,
+                          ("Magnesis/Progressive Remote Bomb/Progressive Stasis",): 1})
         self.assertEqual(collections.Counter(row["no_progression"] for row in ROWS),
                          {None: 862, "fire": 20, "ice": 18})
         town = next(row for row in ROWS if row["requires"] == ["Gerudo Set"])
