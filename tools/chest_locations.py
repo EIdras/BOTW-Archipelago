@@ -112,18 +112,18 @@ UNREACHABLE = {
     "MainField_TBox_Field_Iron_1655335696": "under the sea floor off Aris Beach, 84 m under the ground",
 }
 # The runes a few shrines' chests take, in place of every rune (data/logic.csv's words): what
-# players found (the community logic sheet, its Expected column), as the shrine's page of the
-# wiki tells. Ja Baij's two and Ya Naga's: bombs; Bosh Kala's two (the Paraglider, which the
-# region asks) and Pumaag Nitae's (behind a Minor Test of Strength's gate: a weapon): none.
-# Ishto Soh's two: Stasis, as its shrine (Stasis moves the laser that raises the stairs).
+# players found (the community logic sheet, its Expected column; the wiki's shrine pages agree,
+# but for Ishto Soh's, which asks Stasis of a laser that falls without it). Ja Baij's two and Ya
+# Naga's: bombs; Bosh Kala's two and Ishto Soh's second (the Paraglider, which the region asks),
+# Ishto Soh's first and Pumaag Nitae's (behind a Minor Test of Strength's gate: a weapon): none.
 SHRINE_CHESTS = {"CDungeon_TBox_Dungeon_Stone_235083489": "Progressive Remote Bomb",
                  "CDungeon_TBox_Dungeon_Stone_4192706961": "Progressive Remote Bomb",
                  "CDungeon_TBox_Dungeon_Stone_319620032": "Progressive Remote Bomb",
                  "CDungeon_TBox_Dungeon_Stone_2677842568": "none",
                  "CDungeon_TBox_Dungeon_Stone_4073483487": "none",
                  "CDungeon_TBox_Dungeon_Stone_3450862395": "none",
-                 "CDungeon_TBox_Dungeon_Stone_582159315": "Progressive Stasis",
-                 "CDungeon_TBox_Dungeon_Stone_1505890884": "Progressive Stasis"}
+                 "CDungeon_TBox_Dungeon_Stone_582159315": "none",
+                 "CDungeon_TBox_Dungeon_Stone_1505890884": "none"}
 # A chest created when one of these breaks (a Create link fed by it through tags),
 # one within WALL_NEAR of a cracked wall or rocks (around, then up or down: a cave's
 # wall stands a few metres in front of its chest) and one under a rock cover take

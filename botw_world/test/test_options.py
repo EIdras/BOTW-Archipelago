@@ -254,7 +254,7 @@ class TestChestProgression(BotwTestBase):
         ja_baij = next(row for row in CHESTS if row["name"] == "Ja Baij Shrine - Stone Chest 1")
         self.assertEqual(requirements(ja_baij), ((("Progressive Remote Bomb",), 1),))
         self.assertEqual(runes("Bosh Kala Shrine - Stone Chest 1"), [])
-        self.assertEqual(runes("Ishto Soh Shrine - Stone Chest 2"), [("Progressive Stasis",)])
+        self.assertEqual(runes("Ishto Soh Shrine - Stone Chest 2"), [])
 
     def test_a_gerudo_town_chest_asks_for_the_gerudo_set(self) -> None:
         guarded = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
