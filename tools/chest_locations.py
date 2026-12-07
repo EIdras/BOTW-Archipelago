@@ -24,7 +24,8 @@ tell what opens it. The world reads this file only: it cannot read the game's fi
   * dungeon: the shrine (shrine_rows) or Divine Beast (beast_rows) a chest is
     in, its location's name; the chest is named after it and numbered from its
     entrance, and the world asks for its row of logic.csv with every rune (what
-    a side chest takes is the layout, which no data tells). Its heat is None. The
+    a side chest takes is the layout, which no data tells), or with its runes:
+    those players found a few take (SHRINE_CHESTS). Its heat is None. The
     chests of a small key are left out: the key opens the way;
   * sent_with: a Divine Beast's chest, which cannot be opened once the beast is
     freed (no beast can be entered again, and the Champions' Ballad deletes its
@@ -110,6 +111,19 @@ UNREACHABLE = {
     "MainField_TBox_Field_Wood_1781413350": "under the map, northwest of Toto Lake",
     "MainField_TBox_Field_Iron_1655335696": "under the sea floor off Aris Beach, 84 m under the ground",
 }
+# The runes a few shrines' chests take, in place of every rune (data/logic.csv's words): what
+# players found (the community logic sheet, its Expected column), as the shrine's page of the
+# wiki tells. Ja Baij's two and Ya Naga's: bombs; Bosh Kala's two (the Paraglider, which the
+# region asks) and Pumaag Nitae's (behind a Minor Test of Strength's gate: a weapon): none.
+# Ishto Soh's two: Stasis, as its shrine (Stasis moves the laser that raises the stairs).
+SHRINE_CHESTS = {"CDungeon_TBox_Dungeon_Stone_235083489": "Progressive Remote Bomb",
+                 "CDungeon_TBox_Dungeon_Stone_4192706961": "Progressive Remote Bomb",
+                 "CDungeon_TBox_Dungeon_Stone_319620032": "Progressive Remote Bomb",
+                 "CDungeon_TBox_Dungeon_Stone_2677842568": "none",
+                 "CDungeon_TBox_Dungeon_Stone_4073483487": "none",
+                 "CDungeon_TBox_Dungeon_Stone_3450862395": "none",
+                 "CDungeon_TBox_Dungeon_Stone_582159315": "Progressive Stasis",
+                 "CDungeon_TBox_Dungeon_Stone_1505890884": "Progressive Stasis"}
 # A chest created when one of these breaks (a Create link fed by it through tags),
 # one within WALL_NEAR of a cracked wall or rocks (around, then up or down: a cave's
 # wall stands a few metres in front of its chest) and one under a rock cover take
@@ -319,7 +333,8 @@ def inside_row(obj, flag: str, number: int, owner: dict) -> dict:
     return {"number": number, "flag": flag, "kind": kind, "region": owner["region"],
             "dungeon": owner["name"], "name": None,
             "position": [round(float(v), 1) for v in obj["Translate"]],
-            "heat": None, "requires": [], "no_progression": None}
+            "heat": None, "requires": [], **({"runes": SHRINE_CHESTS[flag]} if flag in SHRINE_CHESTS else {}),
+            "no_progression": None}
 
 
 def name_inside(rows: list[dict], entrance, place: str) -> None:
@@ -589,6 +604,8 @@ def rows(game, base: Path, master: bool = False, terrain: Terrain | None = None)
     castle = {name for name, x, z in marks if math.dist((x, z), CASTLE[0]) <= CASTLE[1]}
     if not master:
         out += shrine_rows(game, base) + beast_rows(game)
+        if not set(SHRINE_CHESTS) <= {row["flag"] for row in out}:
+            raise ValueError("a chest of SHRINE_CHESTS is not in the shrines")
     return sorted(({**row, "area": area(row, castle)} for row in out), key=lambda row: row["number"])
 
 

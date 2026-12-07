@@ -245,6 +245,17 @@ class TestChestProgression(BotwTestBase):
         chest = next(row for row in CHESTS if row["name"] == "Forest of Spirits - Stone Chest 1")
         self.assertIn((("Cryonis", "Magnesis"), 1), requirements(chest))
 
+    def test_a_shrine_chest_asks_for_every_rune_but_what_players_found(self) -> None:
+        def runes(name: str) -> list:
+            return [names for names, _ in requirements(next(row for row in CHESTS if row["name"] == name))
+                    if set(names) & set(RUNES)]
+        self.assertEqual(runes("Ka'o Makagh Shrine - Iron Chest"), [(rune,) for rune in RUNES])
+        # Players found what these take (tools/chest_locations.py, SHRINE_CHESTS).
+        ja_baij = next(row for row in CHESTS if row["name"] == "Ja Baij Shrine - Stone Chest 1")
+        self.assertEqual(requirements(ja_baij), ((("Progressive Remote Bomb",), 1),))
+        self.assertEqual(runes("Bosh Kala Shrine - Stone Chest 1"), [])
+        self.assertEqual(runes("Ishto Soh Shrine - Stone Chest 2"), [("Progressive Stasis",)])
+
     def test_a_gerudo_town_chest_asks_for_the_gerudo_set(self) -> None:
         guarded = [row for row in CHESTS if "Gerudo Set" in row["requires"]]
         town = [row for row in guarded if row["name"].startswith("Gerudo Town - ")]

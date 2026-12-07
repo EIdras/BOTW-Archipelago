@@ -222,7 +222,8 @@ def requirements(row: dict) -> tuple[tuple[tuple[str, ...], int], ...]:
     the heat of its place and what the map says it takes, each of its requires
     one group ("/" again between ways: "Cryonis/Magnesis"); a chest inside a
     shrine or a Divine Beast has that location's row, with every rune (which one a
-    side chest takes, no data tells). A Korok's, a side quest's and a boss's are in its
+    side chest takes, no data tells), or the runes of its own row (what players
+    found a few take). A Korok's, a side quest's and a boss's are in its
     row of data/koroks.json, data/quests.json or data/bosses.json, as a chest's of the surface (a quest's may
     name events: a Divine Beast freed, a shrine cleared); a shrine quest has its
     shrine's row, and a boss a Champion's Ballad trial creates its song's."""
@@ -233,7 +234,7 @@ def requirements(row: dict) -> tuple[tuple[tuple[str, ...], int], ...]:
         return tuple(groups + [((f"Cleared - {shrine}",), 1) for name in row["requires"] if name == ALL_SHRINES
                                for shrine in shrines]
                      + [(tuple(name.split("/")), 1) for name in row["requires"] if name != ALL_SHRINES])
-    logic = {**LOGIC[row["dungeon"]], "runes": "all"} if row["category"] == "Chest" \
+    logic = {**LOGIC[row["dungeon"]], "runes": row.get("runes", "all")} if row["category"] == "Chest" \
         else LOGIC[row["shrine"]] if row["category"] == "Quest" \
         else LOGIC[row["ballad"]] if row["category"] == "Boss" else LOGIC[row["name"]]
     groups += [(names, 1) for names in CLIMATES[logic["climate"]]]
@@ -274,6 +275,11 @@ def required_names(row: dict) -> set[str]:
     return {name for entry in row["requires"] for name in entry.split("/")}
 
 
+def known_runes(runes: str) -> bool:
+    """A runes cell of data/logic.csv: none, all, or runes ("|": all of them, "/": either)."""
+    return runes in ("", "none", "all") or set(runes.replace("/", "|").split("|")) <= set(RUNES)
+
+
 def required_items(row: dict) -> set[str]:
     """Every item or event named by a location's requirements."""
     return {name for names, _ in requirements(row) for name in names}
@@ -305,9 +311,8 @@ def _check_logic() -> None:
             raise ValueError(f"{row['name']}: data/logic.csv says {logic['region']}, the locations {row['region']}")
         if logic["climate"] not in CLIMATES:
             raise ValueError(f"{row['name']}: unknown climate {logic['climate']!r}")
-        runes = logic["runes"]
-        if runes not in ("", "none", "all") and not set(runes.replace("/", "|").split("|")) <= set(RUNES):
-            raise ValueError(f"{row['name']}: unknown runes {runes!r}")
+        if not known_runes(logic["runes"]):
+            raise ValueError(f"{row['name']}: unknown runes {logic['runes']!r}")
         unknown = required_items(row) - items - events
         if unknown:
             raise ValueError(f"{row['name']}: unknown requirement {sorted(unknown)}")
@@ -335,8 +340,9 @@ def _check_chests() -> None:
              *(f"Freed - {row['name']}" for row in LOCATIONS if "Divine Beast" in categories(row))}
     for row in every:
         inside = [row[key] for key in ("dungeon", "sent_with") if row.get(key) is not None]
-        if row["region"] not in regions or not required_names(row) <= known or not set(inside) <= set(LOGIC):
-            raise ValueError(f"{row['name']}: unknown region, shrine, Divine Beast or requirement")
+        if row["region"] not in regions or not required_names(row) <= known or not set(inside) <= set(LOGIC) \
+                or "runes" in row and not (row.get("dungeon") and known_runes(row["runes"])):
+            raise ValueError(f"{row['name']}: unknown region, shrine, Divine Beast, requirement or runes")
 
 
 def _check_koroks() -> None:
