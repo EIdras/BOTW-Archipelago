@@ -137,10 +137,34 @@ def add_declarations(raw: bytes, items: list[ApShopItem]) -> tuple[bytes, dict]:
 
 # --- actor pack --------------------------------------------------------------
 
+# Water lifts a body by its volume * 1000 * water_buoyancy_scale, against its mass: the game's
+# floating items are lifted by 1.25 (wooden weapons) to 1.67 (fruit, monster parts) times their
+# mass, its ores by 0.77 (they sink), its metal weapons by 0.62.
+FLOATING = 1 / 0.6           # fruit's
+
+
+def floating_physics(raw: bytes) -> tuple[bytes, float]:
+    """A physics file whose one moving body floats like fruit (FLOATING), and its new scale."""
+    pio = oead.aamp.ParameterIO.from_binary(raw)
+    bodies = [body.params for rigid_set in pio.lists["ParamSet"].lists["RigidBodySet"].lists.values()
+              for rigid_body in rigid_set.lists.values() for body in rigid_body.objects.values()
+              if "water_buoyancy_scale" in body.params and str(body.params["motion_type"].v) == "Dynamic"]
+    if len(bodies) != 1:
+        raise ValueError(f"{len(bodies)} moving bodies, 1 expected")
+    body = bodies[0]
+    scale = FLOATING * body["mass"].v / (body["volume"].v * 1000)
+    before_type = body["water_buoyancy_scale"].type()
+    body["water_buoyancy_scale"] = oead.aamp.Parameter(scale)
+    if body["water_buoyancy_scale"].type() != before_type:
+        raise ValueError("type of water_buoyancy_scale changed")
+    return bytes(pio.to_binary()), scale
+
+
 def clone_actor_pack(model_pack: bytes, model_actor: str, actor: str,
                      model_folder: str | None = None,
                      model_unit: str | None = None,
-                     price: int | None = None) -> tuple[bytes, dict]:
+                     price: int | None = None,
+                     physics_user: str | None = None) -> tuple[bytes, dict]:
     """The model's actor pack with its ActorLink renamed; every other member as is.
 
     With `model_folder`, the actor also gets a model list of its own,
@@ -149,6 +173,9 @@ def clone_actor_pack(model_pack: bytes, model_actor: str, actor: str,
     With `price`, the same for its general parameters,
     Actor/GeneralParamList/<actor>.bgparamlist, with Item.BuyingPrice = price:
     3D stalls read the price there, not in ActorInfo (they would sell at amber's 120).
+    With `physics_user`, the same for its physics, Actor/Physics/<physics_user>.bphysics,
+    which floats (FLOATING): amber's, shared by every ore, sinks. No larger than the
+    model item's, so that its size in the resource table does for it.
     """
     archive = oead.Sarc(unpack(model_pack))
     writer = oead.SarcWriter.from_sarc(archive)
@@ -158,17 +185,30 @@ def clone_actor_pack(model_pack: bytes, model_actor: str, actor: str,
     detail = {"renamed": [old_link, new_link]}
     renamed_users = (["ModelUser"] if model_folder else []) + (
         ["GParamUser"] if price is not None else [])
-    if renamed_users:
+    if renamed_users or physics_user:
         pio = oead.aamp.ParameterIO.from_binary(link)
         target = pio.objects["LinkTarget"].params
-        for user in renamed_users:
-            if str(target[user].v) != model_actor:
+        old_physics = f"Actor/Physics/{target['PhysicsUser'].v}.bphysics"
+        for user, name in [*((user, actor) for user in renamed_users),
+                           *([("PhysicsUser", physics_user)] if physics_user else [])]:
+            if user != "PhysicsUser" and str(target[user].v) != model_actor:
                 raise ValueError(f"unexpected {user}")
             before_type = target[user].type()
-            target[user] = oead.aamp.Parameter(actor)
+            target[user] = oead.aamp.Parameter(name)
             if target[user].type() != before_type:
                 raise ValueError(f"type of {user} changed")
         link = bytes(pio.to_binary())
+    if physics_user:
+        if archive.get_file(old_physics) is None:
+            raise ValueError("unexpected PhysicsUser")
+        raw = bytes(archive.get_file(old_physics).data)
+        floating, buoyancy = floating_physics(raw)
+        if len(floating) > len(raw):
+            raise ValueError("the floating physics outgrew the model item's")
+        del writer.files[old_physics]
+        writer.files[f"Actor/Physics/{physics_user}.bphysics"] = floating
+        detail.update(physics=[old_physics, f"Actor/Physics/{physics_user}.bphysics"],
+                      water_buoyancy_scale=buoyancy)
     if model_folder:
         old_list = f"Actor/ModelList/{model_actor}.bmodellist"
         models = oead.aamp.ParameterIO.from_binary(bytes(archive.get_file(old_list).data))

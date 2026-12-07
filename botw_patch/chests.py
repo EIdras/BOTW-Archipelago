@@ -15,7 +15,9 @@ chest burnt with its contents left comes back with them, the flag still false.
   * AP_Chest and the numbered items are declared in ActorInfo and made as the
     shops' items are (botw_patch/shop_items.py): actor packs cloned from amber,
     the Archipelago model, which the shops' stage adds too when the seed has
-    shops; one icon file, AP_Chest's, which the others name as theirs;
+    shops; one icon file, AP_Chest's, which the others name as theirs; one
+    physics file, AP_Chest's, like amber's but floating (a burnt chest's item
+    that falls in water would sink with amber's);
   * in the DLC map units (served loose once AocMainField.pack is emptied, as
     for the stalls), each chest's DropActor becomes its item and nothing else
     changes; units another stage already rewrote (towers, stalls) are built on;
@@ -637,12 +639,15 @@ def generate(files: dict[str, bytes], content, model: dict[str, bytes] | None = 
         builder.outputs[ACTOR_INFO], detail = add_declarations(
             files.get(ACTOR_INFO, inputs.get(ACTOR_INFO)), [item("EUen", a) for a in (ACTOR, *actors)])
         changes.append({"resource": ACTOR_INFO, "declarations": len(detail)})
+        # The items float: one that a burnt chest drops in water is not lost (amber sinks).
         for declared in (ACTOR, *actors):
-            builder.outputs[f"Actor/Pack/{declared}.sbactorpack"], _detail = clone_actor_pack(
-                amber, MODEL_ACTOR, declared, MODEL_FOLDER, MODEL_FOLDER, None)
+            builder.outputs[f"Actor/Pack/{declared}.sbactorpack"], cloned = clone_actor_pack(
+                amber, MODEL_ACTOR, declared, MODEL_FOLDER, MODEL_FOLDER, None, physics_user=ACTOR)
             for kind, ext in (("Actor/Pack", "bactorpack"), ("Actor/ActorLink", "bxml"),
                               ("Actor/ModelList", "bmodellist"), ("Actor/GeneralParamList", "bgparamlist")):
                 table.set_size(f"{kind}/{declared}.{ext}", table.get_size(f"{kind}/{MODEL_ACTOR}.{ext}"))
+        old_physics, new_physics = cloned["physics"]
+        table.set_size(new_physics, table.get_size(old_physics))
         icon = ICON.read_bytes()
         builder.outputs[f"UI/StockItem/{ACTOR}.sbitemico"] = icon
         table.set_size(f"UI/StockItem/{ACTOR}.bitemico", len(unpack(icon)) + ICON_TABLE_MARGIN)

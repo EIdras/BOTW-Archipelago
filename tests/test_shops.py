@@ -317,6 +317,37 @@ class GameFileTests(unittest.TestCase):
         self.assertEqual(str(link["GParamUser"].v), "AP_Shop_154")
         self.assertEqual(str(link["ModelUser"].v), "AP_Shop_154")
 
+    def test_a_chest_item_floats_on_a_physics_of_its_own(self):
+        import oead
+        from botw_patch.resources import unpack
+        from botw_patch.shop_items import clone_actor_pack
+        title = oead.Sarc(unpack((UPDATE / "Pack/TitleBG.pack").read_bytes()))
+        amber = bytes(title.get_file("Actor/Pack/Item_Ore_F.sbactorpack").data)
+        pack, detail = clone_actor_pack(amber, "Item_Ore_F", "AP_Chest_0007", "AP_Item_00",
+                                        "AP_Item_00", None, physics_user="AP_Chest")
+        archive = oead.Sarc(unpack(pack))
+        names = {f.name for f in archive.get_files()}
+        # Amber's physics, shared by every ore, is left alone: they still sink.
+        self.assertNotIn("Actor/Physics/Item_Ore_A.bphysics", names)
+        self.assertEqual(detail["physics"], ["Actor/Physics/Item_Ore_A.bphysics",
+                                             "Actor/Physics/AP_Chest.bphysics"])
+        link = oead.aamp.ParameterIO.from_binary(bytes(archive.get_file(
+            "Actor/ActorLink/AP_Chest_0007.bxml").data)).objects["LinkTarget"].params
+        self.assertEqual(str(link["PhysicsUser"].v), "AP_Chest")
+
+        def lift(raw: bytes) -> float:
+            """What water lifts the moving body by, against its mass (above 1: it floats)."""
+            physics = oead.aamp.ParameterIO.from_binary(raw)
+            rigid_body = physics.lists["ParamSet"].lists["RigidBodySet"].lists["RigidBodySet_0"] \
+                .lists["RigidBody_0"]
+            body = next(o.params for o in rigid_body.objects.values() if "mass" in o.params)
+            return body["volume"].v * 1000 * body["water_buoyancy_scale"].v / body["mass"].v
+        original = bytes(oead.Sarc(unpack(amber)).get_file("Actor/Physics/Item_Ore_A.bphysics").data)
+        self.assertLess(lift(original), 1)
+        floating = bytes(archive.get_file("Actor/Physics/AP_Chest.bphysics").data)
+        self.assertGreater(lift(floating), 1.25)
+        self.assertEqual(len(floating), len(original))
+
     def test_texts_go_into_every_language(self):
         import oead
         from botw_patch.resources import unpack
