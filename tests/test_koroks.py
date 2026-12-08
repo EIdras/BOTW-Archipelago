@@ -33,8 +33,10 @@ class KorokDataTests(unittest.TestCase):
 
     def test_what_the_puzzles_take(self):
         self.assertEqual(collections.Counter(tuple(row["requires"]) for row in ROWS),
-                         {(): 717, ("Progressive Remote Bomb",): 52, ("Magnesis",): 98,
+                         {(): 716, ("Progressive Remote Bomb",): 52, ("Magnesis",): 98,
                           ("Progressive Stasis",): 28, ("Magnesis", "Paraglider"): 1, ("Gerudo Set",): 1,
+                          # Proxim Bridge's flagpole (EXTRA).
+                          ("Stamina Vessel/Progressive Revali's Gale",): 1,
                           # What players found (SHEET): either way, "/".
                           ("Magnesis/Progressive Stasis",): 1, ("Magnesis/Progressive Stasis", "Paraglider"): 1,
                           ("Magnesis/Progressive Remote Bomb/Progressive Stasis",): 1})

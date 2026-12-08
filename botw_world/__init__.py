@@ -566,6 +566,17 @@ class BotwWorld(World):
         # The logic counts the Master Sword's heart containers; the others are useful.
         for item in [item for item in pool if item.name == "Heart Container"][HEARTS_NEEDED:]:
             item.classification = ItemClassification.useful
+        # An item otherwise only useful that a location of the seed asks for, as one of its ways (a
+        # Stamina Vessel or Revali's Gale, at Proxim Bridge's flagpole): as many copies progression as
+        # the most a location asks for.
+        asked = {}
+        for row in [*self.chests, *self.master_chests, *self.koroks, *self.quests]:
+            for names, count in self.needs(row):
+                for name in names:
+                    asked[name] = max(asked.get(name, 0), count)
+        for name, count in asked.items():
+            for item in [item for item in pool if item.name == name and item.useful and not item.advancement][:count]:
+                item.classification = ItemClassification.progression
         # Traps as many as without the chests, the Koroks, the quests and the bosses, which would bring
         # hundreds more.
         extra = len(self.chests) + len(self.master_chests) \

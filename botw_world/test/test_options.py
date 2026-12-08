@@ -565,6 +565,20 @@ class TestKorokProgression(BotwTestBase):
         self.assertFalse(any(loc.item.advancement for loc in koroks if loc.name in excluded))
         self.assertTrue(self.multiworld.can_beat_game())
 
+    def test_the_flagpole_korok_counts_one_stamina_vessel_or_revalis_gale(self) -> None:
+        # Proxim Bridge - Korok 3 asks for one or the other: the first copy of each is progression.
+        def kinds(multiworld, name: str) -> Counter:
+            return Counter(item.classification for item in multiworld.itempool if item.name == name)
+        progression, useful = ItemClassification.progression, ItemClassification.useful
+        self.assertEqual(kinds(self.multiworld, "Stamina Vessel"), {progression: 1, useful: 9})
+        self.assertEqual(kinds(self.multiworld, "Progressive Revali's Gale"), {progression: 1, useful: 1})
+        # Without the Korok, neither; with spirit_orbs on vanilla_statues, no Stamina Vessel: the Gale.
+        without = generate({})
+        self.assertNotIn(progression, kinds(without, "Stamina Vessel") + kinds(without, "Progressive Revali's Gale"))
+        statues = generate({**self.options, "spirit_orbs": "vanilla_statues"})
+        self.assertEqual(kinds(statues, "Stamina Vessel"), Counter())
+        self.assertEqual(kinds(statues, "Progressive Revali's Gale"), {progression: 1, useful: 1})
+
     def test_korok_progression_needs_korok_sanity(self) -> None:
         with self.assertRaises(OptionError):
             generate({"korok_progression": True})

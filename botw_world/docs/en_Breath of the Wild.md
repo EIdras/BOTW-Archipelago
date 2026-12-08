@@ -170,8 +170,12 @@ its rune, and leaving it needs the Paraglider. Beyond, the logic asks only for w
 - **A freed Divine Beast** for its heart container, and for the shrines whose quest opens after it.
 - **13 hearts for the Master Sword**, as in the game: 10 Heart Containers, or 40 Spirit Orbs with
   [`spirit_orbs`](#spirit-orbs) on `vanilla_statues`.
+- **A Stamina Vessel or Revali's Gale** for the flagpole of Proxim Bridge, which the starting stamina wheel does
+  not climb: a Korok at its top, and a Master Mode chest reached by gliding from it. With `vanilla_statues`, no
+  Stamina Vessel is an item: Revali's Gale.
 
-Only what these rules name is progression. The champions' abilities, the other armor, the climbing gear and the
+Only what these rules name is progression: of the stamina vessels and Revali's Gale, the first, when the flagpole's
+locations are in the seed. The other champions' abilities, the other armor, the climbing gear and the other
 stamina vessels help without being required.
 
 ## Options

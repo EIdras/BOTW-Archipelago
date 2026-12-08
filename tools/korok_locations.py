@@ -55,9 +55,11 @@ DEPTH = 4
 IRON = ("Obj_BoxIron", "Obj_BoardIron", "FldObj_Chain", "FldObj_PushRockIron", "FldObj_KorokStoneLift")
 # What a few Koroks take that their links do not show: the Paraglider for Mount Hylia - Korok 4
 # (the logic asks it of every region but the Great Plateau), and Magnesis for River of the Dead -
-# Korok 1, under a pier, reached on a metal platform.
+# Korok 1, under a pier, reached on a metal platform; Proxim Bridge - Korok 3, at the top of a
+# flagpole that the starting stamina wheel does not climb: a Stamina Vessel, or Revali's Gale.
 EXTRA = {"MainField_Npc_HiddenKorokFly_3618750795": ("Paraglider",),
-         "MainField_Npc_HiddenKorokFly_3434613859": ("Magnesis",)}
+         "MainField_Npc_HiddenKorokFly_3434613859": ("Magnesis",),
+         "MainField_Npc_HiddenKorokFly_2211004746": ("Stamina Vessel/Progressive Revali's Gale",)}
 # What players found a few Koroks take, in place of what their links say ("/": either; the community
 # logic sheet, its Expected column, checked in game where said). Eastern Abbey's two, under iron doors:
 # Magnesis, or Stasis and a blow; the second, at the foot of the Plateau's east wall, outside it, the

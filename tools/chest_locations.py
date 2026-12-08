@@ -89,11 +89,14 @@ BURNING = ("EldinClimateLv1", "EldinClimateLv2")
 # from Cryonis, or an iron plate from near the shrine laid as a bridge with Magnesis; Deya Village
 # Ruins', behind two boulders that share its SyncLink: Stasis; the Great Plateau's Stone Chest 3, in
 # a gorge under the Plateau's rim, as low as the field outside: the Paraglider (which the logic asks
-# of every region but the Great Plateau).
+# of every region but the Great Plateau); Proxim Bridge's Master Mode Iron Chest 2, on a platform
+# that Octoroks hold up, reached by gliding from the top of a flagpole that the starting stamina
+# wheel does not climb: a Stamina Vessel, or Revali's Gale.
 EXTRA = {"MainField_TBox_Field_Stone_2029054705": ("Cryonis/Magnesis",),
          "MainField_TBox_Field_Stone_3791240011": ("Cryonis/Magnesis",),
          "MainField_TBox_Field_Stone_1468292364": ("Progressive Stasis",),
-         "MainField_TBox_Field_Stone_1057130287": ("Paraglider",)}
+         "MainField_TBox_Field_Stone_1057130287": ("Paraglider",),
+         "MainField_TBox_Field_Iron_562547623": ("Stamina Vessel/Progressive Revali's Gale",)}
 # Out of reach in every game (The Cutting Room Floor), and Aris Beach's two
 # candidates until the Sensor+ says which one is its unreachable chest.
 INACCESSIBLE = {
