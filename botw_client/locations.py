@@ -75,6 +75,10 @@ _CHEST_ROWS = json.loads(CHESTS_JSON.read_text(encoding="utf-8"))
 _MASTER_CHEST_ROWS = json.loads(MASTER_CHESTS_JSON.read_text(encoding="utf-8"))
 CHEST_NUMBERS = {row["name"]: row["number"] for row in [*_CHEST_ROWS, *_MASTER_CHEST_ROWS]}
 MASTER_CHEST_NAMES = frozenset(row["name"] for row in _MASTER_CHEST_ROWS)
+# {location name: id} of the locations seeds of an earlier version have and no seed has
+# now: chests nobody can reach, sent as found (botw_world/data/retired_locations.json).
+RETIRED_LOCATIONS = {row["name"]: row["id"] for row in json.loads(
+    CHESTS_JSON.with_name("retired_locations.json").read_text(encoding="utf-8"))}
 # {location: the chests its check also sends}: a Divine Beast's, which cannot be
 # opened once the beast is freed (tools/chest_locations.py, sent_with).
 CHESTS_SENT_WITH: dict[str, list[str]] = {}

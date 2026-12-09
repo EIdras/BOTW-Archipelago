@@ -68,6 +68,8 @@ PLACEMENTS = sum(1 for row in _ROWS if row["category"] not in ("Goal", "Shop", "
 _CHESTS = json.loads((ROOT / "botw_world/data/chests.json").read_text(encoding="utf-8"))
 # master_mode: the Master Mode chests too (botw_world/data/master_chests.json).
 _MASTER_CHESTS = json.loads((ROOT / "botw_world/data/master_chests.json").read_text(encoding="utf-8"))
+_RETIRED_IDS = {row["id"] for row in json.loads(
+    (ROOT / "botw_world/data/retired_locations.json").read_text(encoding="utf-8"))}
 # The side and shrine quests (botw_world/data/quests.json), by their kind.
 _QUEST_KINDS = [row["kind"] for row in json.loads((ROOT / "botw_world/data/quests.json").read_text(encoding="utf-8"))]
 # boss_sanity: every field boss (botw_world/data/bosses.json).
@@ -179,7 +181,7 @@ def read_seed(path: Path, slot_name: str | None = None) -> tuple[dict, dict]:
                          + ", ".join(m["slot_name"] for m in manifests))
     manifest = manifests[0]
     slot, name = manifest["slot"], manifest["slot_name"]
-    placements = len(manifest["placements"])
+    placed = [row["location_id"] for row in manifest["placements"]]
     checksum = manifest.get("data_package_checksum")
     team, players = 0, None
     whole = path.suffix.lower() == ".zip" and archipelago_here()
@@ -196,7 +198,7 @@ def read_seed(path: Path, slot_name: str | None = None) -> tuple[dict, dict]:
             raise ValueError("the slot file inside this seed's zip does not match the seed: download the "
                              "zip again")
         team, players = int(connect[0]), len(multidata["connect_names"])
-        placements = len(multidata["locations"][slot])
+        placed = list(multidata["locations"][slot])
         # The DataPackage the server will send, embedded in the seed.
         package = multidata["datapackage"][GAME]
         served = data_package_checksum(
@@ -209,7 +211,10 @@ def read_seed(path: Path, slot_name: str | None = None) -> tuple[dict, dict]:
     if not checksum:
         raise ValueError("this slot file comes from an older version of the world: "
                          "prepare the seed from its zip")
-    expected = expected_placements(manifest["slot_data"], slot_file=not whole)
+    placements = len(placed)
+    # A seed of an earlier version also places items on the retired locations (the client sends them).
+    expected = expected_placements(manifest["slot_data"], slot_file=not whole) + len(
+        _RETIRED_IDS.intersection(placed))
     if placements != expected:
         raise ValueError(f"this seed places {placements} items in your world where this version expects "
                          f"{expected}: it was generated with another version of the Breath of the Wild world")

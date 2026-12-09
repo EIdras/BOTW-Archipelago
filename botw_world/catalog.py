@@ -22,6 +22,9 @@ CHESTS = [{**row, "id": CHEST_ID_BASE + row["number"], "category": "Chest"} for 
 # same tool): numbered after the others, each on the platform of an Octorok balloon.
 MASTER_CHESTS = [{**row, "id": CHEST_ID_BASE + row["number"], "category": "Chest"} for row in json.loads(
     files(__package__).joinpath("data/master_chests.json").read_text(encoding="utf-8"))]
+# Locations seeds of an earlier version have and no seed has now (data/retired_locations.json):
+# chests nobody can reach. Their names keep their ids and the client sends them as found.
+RETIRED_LOCATIONS = json.loads(files(__package__).joinpath("data/retired_locations.json").read_text(encoding="utf-8"))
 # The Koroks, with korok_sanity (data/koroks.json, from tools/korok_locations.py):
 # a location's id is KOROK_ID_BASE plus the Korok's number.
 KOROK_ID_BASE = 20000

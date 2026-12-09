@@ -287,7 +287,8 @@ MAP_HASHES = {
 MASTER_MAP_HASHES = {"F-4/F-4_Static": "55ab7975b1e7b185d6c322a9fa15d850c73a75beed8968a4b08eb26b8c50dba9"}
 # Read for a seed that has them only, so that the others keep their identity.
 MASTER_SOURCE_FILES = ("botw_world/data/master_chests.json",)
-SOURCE_FILES = ("botw_patch/chests.py", "botw_world/data/chests.json", "botw_patch/shop_items.py",
+SOURCE_FILES = ("botw_patch/chests.py", "botw_world/data/chests.json", "botw_world/data/retired_locations.json",
+                "botw_patch/shop_items.py",
                 "assets/wiiu/Item_AP_Jewel.sbitemico",
                 *(f"assets/models/ap_item/wiiu/AP_Item{part}.sbfres" for part in MODEL_PARTS))
 
@@ -465,10 +466,14 @@ def placed_names(status: dict, shrines: bool = False, master: bool = False) -> d
     placed it, in English as the shops say it (botw_patch/shops.py); the shrines'
     too with `shrines`, the Master Mode chests' with `master`."""
     from botw_patch.shops import item_texts
+    # A seed of an earlier version also places items on chests nobody can reach, which
+    # this version left out (the client sends them).
+    retired = {row["id"] for row in json.loads(
+        LOCATIONS.with_name("retired_locations.json").read_text(encoding="utf-8"))}
     names = {}
     for row in status.get("placements", []):
         number = int(row["location_id"]) - CHEST_ID_BASE
-        if holds_item(number, shrines, master):
+        if holds_item(number, shrines, master) and int(row["location_id"]) not in retired:
             names[actor(number)] = item_texts(
                 row["item_name"], row["recipient_name"], row["recipient_game"], int(row["flags"]),
                 row["recipient"] == status["slot"], row.get("location_name", str(row["location_id"])))

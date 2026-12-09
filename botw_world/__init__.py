@@ -13,7 +13,7 @@ from worlds.generic.Rules import forbid_item
 from Options import OptionError
 from rule_builder.rules import And, CanReachRegion, Has, HasAll, HasAny, HasFromList, Or, Rule, True_
 
-from .catalog import (BOSSES, CHESTS, EXTRA_FILLER, FILLER, GAME, GENTLE_REGIONS, GOAL_LOCATION, INNER_REGIONS, ITEMS, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS,
+from .catalog import (BOSSES, CHESTS, EXTRA_FILLER, FILLER, GAME, GENTLE_REGIONS, GOAL_LOCATION, INNER_REGIONS, ITEMS, KOROKS, LOCATIONS, MAPS, MASTER_CHESTS, RETIRED_LOCATIONS,
                       TRIFORCE_PIECE,
                       NEIGHBOURS, REGIONAL_RUNES, RUNE_UPGRADES, regional_rune,
                       OFFERINGS, OPEN_BORDERS, ORBS_PER_TRADE, QUESTS, SIDE_QUEST_ITEMS, TRAPS, TRAVEL_SHRINES, TRAVEL_TERMINALS, WEAPON_LEVELS, WORLD_VERSION, categories,
@@ -85,7 +85,9 @@ class BotwWorld(World):
                            **{row["name"]: row["id"] for row in KOROKS},
                            **{row["name"]: row["id"] for row in QUESTS},
                            **{row["name"]: row["id"] for row in OFFERINGS},
-                           **{row["name"]: row["id"] for row in BOSSES}}
+                           **{row["name"]: row["id"] for row in BOSSES},
+                           # Never created: an earlier version's seeds keep their names.
+                           **{row["name"]: row["id"] for row in RETIRED_LOCATIONS}}
     item_name_groups = {"Runes": {"Magnesis", "Progressive Remote Bomb", "Progressive Stasis", "Cryonis"},
                         "Weapons": set(WEAPON_LEVELS), "Maps": set(MAPS.values()),
                         "Regional Runes": {row["name"] for row in ITEMS if "Regional Rune" in row.get("category", ())}}

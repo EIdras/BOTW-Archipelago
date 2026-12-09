@@ -12,7 +12,8 @@ from .backend import DeliveryCommand, DeliveryCoordinator, DeliveryStatus
 from .compatibility import CLIENT_SCHEMAS
 from .items import TRIFORCE_PIECE, delivery_key, triforce_line
 from .game import BotwGame, GameNotReady, game_starting
-from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, SCHEMA_LOCATION_COUNTS,
+from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, RETIRED_LOCATIONS,
+                        SCHEMA_LOCATION_COUNTS,
                         load_targets, tower_activation_flag)
 from .paths import DATA
 from .elemental_strike import NAMES as ELEMENTS
@@ -94,6 +95,16 @@ STATE_SCHEMA = 3
 CLIENT_SCHEMA = 2
 # The client schemas of BOTW seeds this client plays.
 BOTW_CLIENT_SCHEMAS = CLIENT_SCHEMAS
+
+
+def package_mismatch(expected: set[str], available: set[str]) -> str | None:
+    """How the server's locations differ from this client's, or None. An earlier version's
+    data package (and this one's) also has the retired locations."""
+    missing = sorted(expected - available)
+    extra = sorted(available - expected - set(RETIRED_LOCATIONS))
+    if missing or extra:
+        return f"{len(expected)} locations expected; missing={missing[:4]}, extra={extra[:4]}"
+    return None
 # The mutations that present the item themselves: no AP window before them.
 VANILLA_WINDOWS = ("get_demo_actor", "champion_actor", "rune_download", "rune_power_up", "trap",
                    "native_trap",
@@ -477,14 +488,9 @@ class BotwClientRuntime:
         expected = set(target_names)
         if self.ap.game == "Breath of the Wild":
             expected.discard(GOAL_LOCATION)
-        available = set(self.ap.location_id_by_name)
-        if expected != available:
-            missing = sorted(expected - available)
-            extra = sorted(available - expected)
-            raise FatalClientError(
-                "data package incompatible: "
-                f"{len(expected)} locations expected; "
-                f"missing={missing[:4]}, extra={extra[:4]}")
+        mismatch = package_mismatch(expected, set(self.ap.location_id_by_name))
+        if mismatch:
+            raise FatalClientError("data package incompatible: " + mismatch)
         identity = (self.ap.seed_name or "unknown-seed", self.ap.team,
                     self.ap.slot, self.ap.data_package_checksum)
         if self._session_identity is not None and identity != self._session_identity:
@@ -506,6 +512,7 @@ class BotwClientRuntime:
             [name for name in target_names if name != GOAL_LOCATION])
         self._acknowledge_checks()
         self._resend_unknown_checks()
+        self._send_retired_checks()
         await self.ap.sync()
         if self.state.get("goal_sent"):
             # Sent to another room of this seed, maybe: said again, once per connection.
@@ -1447,6 +1454,20 @@ class BotwClientRuntime:
             self.state_store.save()
             self.log(f"{len(lost)} checks seen in this game but not in this room: sent again "
                      f"({', '.join(lost[:5])}{', ...' if len(lost) > 5 else ''})")
+
+    def _send_retired_checks(self):
+        """The retired locations a seed of an earlier version still has (chests nobody can
+        reach): sent as found, without windows, so that their items are not lost."""
+        pending, seed = self.state["pending_checks"], getattr(self.ap, "seed_locations", set())
+        retired = [name for name in RETIRED_LOCATIONS
+                   if self.ap.location_id_by_name.get(name) in seed
+                   and self.ap.location_id_by_name[name] not in self.ap.checked_locations
+                   and name not in pending]
+        if retired:
+            pending.extend(retired)
+            self.state_store.save()
+            self.log(f"{len(retired)} chests this version removed (nobody can reach them) sent as found: "
+                     + ", ".join(retired))
 
     async def _flush_checks(self):
         if not self.ap.connected:

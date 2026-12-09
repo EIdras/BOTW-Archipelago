@@ -112,7 +112,7 @@ class RuntimeTests(unittest.TestCase):
         # client itself is only loaded once it runs.
         self.assertEqual(result.stdout.strip().splitlines()[-1].split(), ["1", "True", "False", "True"])
         counts = result.stdout.strip().splitlines()[-2].split()
-        self.assertEqual(counts[:2], ["309", "2853"])     # with the chests, the Koroks, the quests, the offerings, the bosses, the Master Mode chests; the regional runes
+        self.assertEqual(counts[:2], ["309", "2857"])     # with the chests, the Koroks, the quests, the offerings, the bosses, the Master Mode chests, the retired chests; the regional runes
         self.assertIn("botw.apworld", counts[2])
 
     def test_a_host_generates_with_the_apworld_and_each_player_prepares_from_their_slot_file(self):
