@@ -558,7 +558,8 @@ class BotwWorld(World):
             if self.options.spirit_orbs == SpiritOrbs.option_vanilla_statues:
                 raise OptionError(f"{self.player_name}: spirit_orbs on vanilla_statues needs "
                                   f"{len(pool) - capacity} more locations: turn on chest_sanity, or korok_sanity "
-                                  "with a lower korok_local_filler")
+                                  "with a lower korok_local_filler, or lower heart_containers and stamina_vessels "
+                                  "(four Spirit Orbs each)")
             raise ValueError("BOTW item pool exceeds available locations")
         if self.options.spirit_orbs == SpiritOrbs.option_vanilla_statues:
             # The logic counts the orbs of the Master Sword's hearts; the others are filler, which a

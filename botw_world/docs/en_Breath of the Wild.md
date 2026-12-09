@@ -344,6 +344,9 @@ of their own, "Remote Bomb+" and "Stasis+", which work wherever their rune does.
 location's region; with `sanctum_runes`, one copy of each rune, from any region, opens the sanctum. The option adds
 56 items, so a seed needs room for them: more Koroks (`korok_count`), or chests or quests as locations.
 
+Where Remote Bomb is refused, pressing L shows nothing, and a bomb placed elsewhere cannot be set off from there:
+walk back to a region it works in. The rune's icon stays on the HUD in every region.
+
 ### Progressive Horse
 
 With `progressive_horse`, Epona and the Master Cycle Zero leave the items for four Progressive Horses, given in
