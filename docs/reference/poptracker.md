@@ -68,7 +68,9 @@ game, so that no file of the game is in the repository.
   units, checked by a test): shrines and towers from their `LocationMarker`, a rune terminal at its plateau shrine,
   a Divine Beast and its heart at the beast's marker during its quest, the Great Fairies at their fountain, Beedle at
   his NPC, a stall at its merchant, the Master Sword at its pedestal, Purah's upgrades at her lab, a song of the
-  Champions' Ballad at its Divine Beast's marker, Ganon at Hyrule Castle. One square on the map can hold several
+  Champions' Ballad at its Divine Beast's marker, Ganon at Hyrule Castle. A quest (`tools/quest_locations.py`) at its village's or stable's marker, with the
+  place's other quests, or at its giver when the Adventure Log names only an area, whose name the map may put
+  far from it. One square on the map can hold several
   locations: a stable's two Beedle items, a stall's, a beast and its heart, a plateau shrine and its terminal,
   Purah's three upgrades. Chests or Koroks within 10 world units of each other share one mark too, named after
   them all (`merged_marks`): none hides another. The Goddess Statue's offerings (`spirit_orbs` on `statue_checks`) share one small mark

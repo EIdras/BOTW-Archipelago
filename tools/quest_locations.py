@@ -12,10 +12,9 @@ kept, each a check: the quest still gives its reward.
   * quest: the quest's name in the game's files;
   * kind: "Side" (a side quest, Mini) or "Shrine" (a shrine quest, Sub);
   * shrine: a shrine quest's shrine, a location already (SHRINES), whose logic the quest takes;
-  * region: a side quest's, the tower area of the place its entry of the Adventure Log names (or of its
-    giver, GIVERS); a shrine quest's, its shrine's;
+  * region: a side quest's, the tower area of its position; a shrine quest's, its shrine's;
   * name: "<place> - <quest>", that place and the quest's English name;
-  * position: the place on the map;
+  * position: where the quest is given (placements);
   * heat: an Eldin climate that sets Link on fire at the place;
   * requires: a side quest's items and events: the Gerudo Set inside Gerudo Town (GUARDED), then its
     logic (below);
@@ -35,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -145,11 +145,8 @@ DEPENDENCIES = {
     "Water_Relic_Activated": (), "Water_Relic_Step1_1": (),
     "Water_Relic_ArmorSend": (),        # set past the Zora King's gift, which build.py only empties
 }
-# A quest whose Adventure Log place is marked far from its giver: the giver's place (map unit, actor).
-# Wabbin stands at the Lover's Pond, west of Lurelin (a region's name marked in another tower's area);
-# Toffa at the mouth of Gerudo Canyon, whose name is marked at its south end.
-GIVERS = {"FironeMini_HeartPond": ("H-8", "Npc_SouthernVillage016"),
-          "Gerudo_HorseBuyer": ("C-6", "Npc_HorseBuyer")}
+# The main field's map units, where placements looks for the quests' givers.
+UNITS = [f"{letter}-{number}" for letter in "ABCDEFGHIJ" for number in range(1, 9)]
 # Regions without a map.
 MAPLESS = ("Great Plateau", "Hyrule Castle")
 # The marks of a place, by preference: a marker of the map, a pointer, an area.
@@ -189,19 +186,44 @@ def texts(game) -> tuple[dict[str, str], dict[str, str]]:
     return places, quests
 
 
-def marks(game, bootup: oead.Sarc) -> dict[str, tuple[float, float, float]]:
-    """Where the map puts each place, by its MessageID (MARK_KINDS)."""
+def marks(game, bootup: oead.Sarc) -> tuple[dict[str, tuple[float, float, float]], set[str]]:
+    """Where the map puts each place, by its MessageID (MARK_KINDS), and the places a LocationMarker
+    marks (a village, a stable...)."""
     static = oead.byml.from_binary(unpack(game.read_aoc(MARKERS)))
     lists = {"LocationMarker": static["LocationMarker"], "LocationPointer": static["LocationPointer"],
              "area": oead.byml.from_binary(unpack(bytes(bootup.get_file(AREAS).data)))}
-    out = {}
+    out, kinds = {}, {}
     for kind in reversed(MARK_KINDS):
         for mark in reversed(list(lists[kind])):
             if "MessageID" in mark:
                 at = mark["Translate"]
                 out[str(mark["MessageID"])] = tuple(round(float(at[axis]), 1) if axis in at else 0.0
                                                     for axis in ("X", "Y", "Z"))
-    return out
+                kinds[str(mark["MessageID"])] = kind
+    return out, {place for place, kind in kinds.items() if kind == "LocationMarker"}
+
+
+def placements(game, actors: set[str]) -> dict[str, list[tuple[float, float, float]]]:
+    """Where the main field's map units hold each of `actors`.
+
+    A quest is marked where it is given. Its Adventure Log place is a settlement (a LocationMarker: its
+    quests share the mark) or only an area's name, which the map may put far from the quest (Hylia
+    River's, 1.1 km from the lady who gives Watch Out for the Flowers): such a quest is marked at its
+    giver (QuestProduct's Orderer), the placement nearest that name, or at the name when the giver is no
+    actor of the map (the shrines' voice, a text board)."""
+    found: dict[str, list] = {}
+    for unit in UNITS:
+        for part in ("Static", "Dynamic"):
+            objects = oead.byml.from_binary(unpack(game.read_aoc(f"Map/MainField/{unit}/{unit}_{part}.smubin")))
+            for obj in objects["Objs"]:
+                if str(obj["UnitConfigName"]) in actors:
+                    found.setdefault(str(obj["UnitConfigName"]), []).append(
+                        tuple(round(float(obj["Translate"][axis]), 1) for axis in range(3)))
+    return found
+
+
+def orderer(quest) -> str:
+    return str(quest["Orderer"]) if "Orderer" in quest else ""
 
 
 def shrine_regions() -> dict[str, str]:
@@ -235,7 +257,8 @@ def rows(game) -> list[dict]:
     heat, towers = burning(bootup), map_towers(content)
     named = area_regions(towers)
     places, names = texts(game)
-    where = marks(game, bootup)
+    where, settled = marks(game, bootup)
+    givers = placements(game, {orderer(quest) for quest in quests})
     regions = shrine_regions()
     out, dependencies = [], {}
     for quest in quests:
@@ -245,7 +268,10 @@ def rows(game) -> list[dict]:
         flag, place = finish_flag(quest), str(quest["Location"])
         if flag not in numbers:
             raise ValueError(f"{quest_id}: its finish flag {flag} is not saved")
-        x, y, z = giver(game, *GIVERS[quest_id]) if quest_id in GIVERS else where[place]
+        named_at = where[place]
+        x, y, z = named_at if place in settled else min(
+            givers.get(orderer(quest), ()), default=named_at,
+            key=lambda at: math.hypot(at[0] - named_at[0], at[2] - named_at[2]))
         shrine = SHRINES.get(quest_id)
         if kind == "Side" and "QuestDependencyFlag" in quest:
             dependencies[quest_id] = str(quest["QuestDependencyFlag"])
@@ -259,16 +285,6 @@ def rows(game) -> list[dict]:
         raise ValueError("SHRINES names a quest the game does not list as a shrine quest")
     side_logic(out, dependencies)
     return sorted(out, key=lambda row: row["number"])
-
-
-def giver(game, unit: str, actor: str) -> tuple[float, float, float]:
-    """Where a map unit of the main field holds an actor, its only one."""
-    found = [obj["Translate"] for obj in oead.byml.from_binary(
-        unpack(game.read_aoc(f"Map/MainField/{unit}/{unit}_Static.smubin")))["Objs"]
-        if str(obj["UnitConfigName"]) == actor]
-    if len(found) != 1:
-        raise ValueError(f"{unit} holds {len(found)} {actor}")
-    return tuple(round(float(found[0][axis]), 1) for axis in range(3))
 
 
 def side_logic(rows: list[dict], dependencies: dict[str, str]) -> None:
