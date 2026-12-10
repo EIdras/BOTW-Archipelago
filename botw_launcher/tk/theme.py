@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import font as tkfont, ttk
 
 ICON = Path(__file__).resolve().parents[1] / "assets" / "icon.png"
+ICON_LIMIT = 256        # px: the largest icon Windows takes
 WINDOW = "#12151c"
 SIDEBAR = "#0d1016"
 SURFACE = "#191e28"
@@ -131,7 +132,39 @@ def window_icon(window: tk.Misc) -> None:
     image = getattr(root, "_project_icon", None)
     if image is None:
         try:
-            image = root._project_icon = tk.PhotoImage(master=root, file=str(ICON))
+            image = tk.PhotoImage(master=root, file=str(ICON))
         except tk.TclError:
             return
+        # Windows' taskbar takes no icon over 256 px: given the 512 px one, it showed the
+        # window class's, Tk's feather (both read from the window).
+        factor = -(-max(image.width(), image.height()) // ICON_LIMIT)
+        root._project_icon = image = image.subsample(factor) if factor > 1 else image
+    if window is root:
+        window.iconphoto(True, image)
     window.iconphoto(False, image)
+
+
+def taskbar_icon(window: tk.Tk) -> None:
+    """Windows: the window class's icon made the project's too, the window mapped. The
+    taskbar falls back on it, and Tk's default (-default) leaves it Tk's feather (read
+    from the window under Tk 8.6.15, the Archipelago Launcher's)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        user32 = ctypes.WinDLL("user32")        # its own prototypes, not the shared windll's
+        user32.GetParent.restype = ctypes.c_void_p
+        user32.GetParent.argtypes = [ctypes.c_void_p]
+        user32.SendMessageW.restype = ctypes.c_void_p
+        user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+        user32.SetClassLongPtrW.restype = ctypes.c_size_t
+        user32.SetClassLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+        window.update_idletasks()
+        handle = user32.GetParent(window.winfo_id())
+        icon = user32.SendMessageW(handle, 0x7F, 1, 0) if handle else None     # WM_GETICON, ICON_BIG
+        if icon:
+            for index in (-14, -34):            # GCLP_HICON, GCLP_HICONSM
+                user32.SetClassLongPtrW(handle, index, icon)
+            user32.SendMessageW(handle, 0x80, 1, icon)      # WM_SETICON again: the button is redrawn
+    except (AttributeError, OSError):
+        pass

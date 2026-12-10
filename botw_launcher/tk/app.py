@@ -331,6 +331,7 @@ def run(arguments: list[str], entry: Callable | None = None,
     if requests is not None:
         root.after(500, window.watch, requests)
     theme.dark_title_bar(root)
+    theme.taskbar_icon(root)
     events.pump(root)
     root.mainloop()
     return 0
