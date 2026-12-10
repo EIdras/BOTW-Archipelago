@@ -249,28 +249,32 @@ def _blend(rgb: np.ndarray, alpha: np.ndarray, colour: np.ndarray) -> None:
 
 
 def on_map(rgb: np.ndarray, where: np.ndarray, regions, checks, label: Callable[[str], np.ndarray],
-           step: int = 4) -> dict:
+           step: int = 4, zoom: int = 1) -> dict:
     """The regions drawn on the big map (RGB, changed in place) whose region at
     each pixel is `where`: their borders, and a region its name under a gold ring,
     where its marker stands, deep inside it and away from the checks' squares
     (`checks`, (x, y) pixels). The markers' {region: (x, y)}. `label(text)` is
-    the name's glyphs, a bool mask."""
+    the name's glyphs, a bool mask. Sizes are in pixels of MapTex2's map, `zoom` times
+    those on a larger one."""
     names = np.isin(where, list(regions))
     edge = np.zeros(where.shape, dtype=bool)
     edge[1:] |= names[1:] & names[:-1] & (where[1:] != where[:-1])
     edge[:, 1:] |= names[:, 1:] & names[:, :-1] & (where[:, 1:] != where[:, :-1])
     # Blurred twice, the line's steps rounded off: 3 to 4 pixels, anti-aliased,
     # in a dark shadow.
-    soft = _blur(_blur(edge, 2), 2) * 5
+    blur = 2 * zoom
+    soft = _blur(_blur(edge, blur), blur) * (2 * blur + 1)
     _blend(rgb, np.clip((soft - 0.3) / 0.3, 0, 1) * 0.75, SHADE)
     _blend(rgb, np.clip((soft - 0.55) / 0.25, 0, 1), LINE)
 
     height, width = where.shape
+    step *= zoom
+    plate, clearances = PLATE * zoom, [clearance * zoom for clearance in CLEARANCES]
     small = where[::step, ::step]
     markers = {}
     for region in regions:
         mask = small == region
-        for clearance in CLEARANCES:
+        for clearance in clearances:
             free = mask.copy()
             for x, y in checks:
                 free[max(0, (y - clearance) // step):(y + clearance) // step + 1,
@@ -282,23 +286,24 @@ def on_map(rgb: np.ndarray, where: np.ndarray, regions, checks, label: Callable[
             continue
         x, y = spot[0] * step, spot[1] * step
         markers[region] = (x, y)
-        reach = PLATE + 8
+        reach = plate + 8 * zoom
         y0, x0 = max(0, y - reach), max(0, x - reach)
-        plate = rgb[y0:y + reach, x0:x + reach]
-        yy, xx = np.ogrid[y0:y0 + plate.shape[0], x0:x0 + plate.shape[1]]
+        around = rgb[y0:y + reach, x0:x + reach]
+        yy, xx = np.ogrid[y0:y0 + around.shape[0], x0:x0 + around.shape[1]]
         distance = np.hypot(xx - x - NUDGE[0], yy - y - NUDGE[1])
-        _blend(plate, np.clip(PLATE + 0.5 - distance, 0, 1) * 0.6, SHADE)
-        _blend(plate, np.clip(np.minimum(distance - PLATE + 0.5, PLATE + 3.5 - distance), 0, 1), RING)
-        _blend(plate, np.clip(np.minimum(distance - PLATE - 3.5, PLATE + 5.5 - distance), 0, 1) * 0.8, SHADE)
+        ring, rim = 3 * zoom + 0.5, 5 * zoom + 0.5
+        _blend(around, np.clip(plate + 0.5 - distance, 0, 1) * 0.6, SHADE)
+        _blend(around, np.clip(np.minimum(distance - plate + 0.5, plate + ring - distance), 0, 1), RING)
+        _blend(around, np.clip(np.minimum(distance - plate - ring, plate + rim - distance), 0, 1) * 0.8, SHADE)
         glyphs = label(region.upper())
         h, w = glyphs.shape
-        top, left = y + PLATE + 10, x - w // 2
+        top, left = y + plate + 10 * zoom, x - w // 2
         top, left = max(0, min(height - h, top)), max(0, min(width - w, left))
-        if top < y + PLATE:                     # no room under the ring: above it
-            top = max(0, y - PLATE - 10 - h)
+        if top < y + plate:                     # no room under the ring: above it
+            top = max(0, y - plate - 10 * zoom - h)
         cut = (slice(top, top + h), slice(left, left + w))
-        banner = rgb[max(0, top - 6):top + h + 6, max(0, left - 8):left + w + 8]
+        banner = rgb[max(0, top - 6 * zoom):top + h + 6 * zoom, max(0, left - 8 * zoom):left + w + 8 * zoom]
         banner[:] = banner * 0.35 + SHADE * 0.65
-        rgb[cut][_grow(glyphs, 2)] = SHADE
+        rgb[cut][_grow(glyphs, 2 * zoom)] = SHADE
         rgb[cut][glyphs] = (255, 255, 255)
     return markers

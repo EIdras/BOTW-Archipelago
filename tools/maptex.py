@@ -87,18 +87,33 @@ def decode(raw: bytes) -> np.ndarray:
     return decode_bc1(bc1_blocks(texture))[:texture["height"], :texture["width"]]
 
 
-def assemble(content: Path, layer: str = "MapTex2") -> np.ndarray:
-    """The whole map from one layer, sections side by side (RGB)."""
+def assemble(content: Path, layer: str = "MapTex2", size: int | None = None) -> np.ndarray:
+    """The whole map from one layer, sections side by side (RGB), each `size`
+    pixels a side when given (the mean of the pixels it covers)."""
     tiles = {}
     for column, letter in enumerate(COLUMNS):
         for row in range(ROWS):
             path = Path(content) / FOLDER / f"{layer}_{letter}-{row}.sbmaptex"
-            tiles[column, row] = decode(path.read_bytes())
+            tile = decode(path.read_bytes())
+            tiles[column, row] = tile if size is None or size == tile.shape[0] else resized(tile, size)
     size = tiles[0, 0].shape[0]
     image = np.zeros((ROWS * size, len(COLUMNS) * size, 3), dtype=np.uint8)
     for (column, row), tile in tiles.items():
         image[row * size:(row + 1) * size, column * size:(column + 1) * size] = tile
     return image
+
+
+def resized(tile: np.ndarray, size: int) -> np.ndarray:
+    """A square tile at `size` x `size`, each pixel the mean of the area it covers."""
+    side = tile.shape[0]
+    edges = np.arange(size + 1) * side / size
+    # Weight of source pixel j in target pixel i: its overlap with [edges[i], edges[i+1]).
+    starts, ends = edges[:-1, None], edges[1:, None]
+    source = np.arange(side)[None, :]
+    weights = np.clip(np.minimum(ends, source + 1) - np.maximum(starts, source), 0, None)
+    weights /= weights.sum(1, keepdims=True)
+    out = np.stack([weights @ tile[..., channel] @ weights.T for channel in range(tile.shape[2])], 2)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
 def pixel(x: float, z: float, scale: float) -> tuple[int, int]:

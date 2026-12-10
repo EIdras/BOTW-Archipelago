@@ -43,7 +43,7 @@ class PackTests(unittest.TestCase):
         # The map is cut to the squares, MARGIN pixels around them.
         header = self.pack.read("images/map.png")[16:24]
         width, height = int.from_bytes(header[:4], "big"), int.from_bytes(header[4:], "big")
-        self.assertLess((width, height), (2400, 2000))
+        self.assertLess((width, height), (12000 * poptracker.SCALE, 10000 * poptracker.SCALE))
         xs = [place["map_locations"][0]["x"] for place in places]
         ys = [place["map_locations"][0]["y"] for place in places]
         self.assertEqual((min(xs), min(ys)), (poptracker.MARGIN, poptracker.MARGIN))
@@ -89,6 +89,14 @@ class PackTests(unittest.TestCase):
                          ((62, 62, 70), (236, 128, 40), (0, 0, 0)))
         self.assertIn("copies_received = {}", script.split("local function on_clear")[1])
 
+    def test_chests_side_by_side_are_one_mark(self):
+        # 3 m apart, one hid the other (test 67).
+        places = {place["name"]: [s["name"] for s in place["sections"]]
+                  for place in self.json("locations/locations.json")}
+        self.assertEqual(places["Forest of Spirits - Stone Chest 1, Stone Chest 2"],
+                         ["Forest of Spirits - Stone Chest 1", "Forest of Spirits - Stone Chest 2"])
+        self.assertFalse(any("/" in name for name in places))
+
     def test_the_autotracker_knows_every_ap_location_and_item(self):
         data = self.pack.read("scripts/data.lua").decode()
         sections = dict(re.findall(r'\[(\d+)\] = "(@[^"]+)"', data.split("REQUIREMENTS")[0]))
@@ -113,10 +121,13 @@ class PackTests(unittest.TestCase):
         for rows, toggle, shape in ((self.cat.KOROKS, "show_koroks", "diamond"), (surface, "show_chests", "rect"),
                                     (self.cat.BOSSES, "show_bosses", "diamond")):
             for row in rows:
-                place = places[row["name"]]
+                # Marks side by side are one, a section each (build_poptracker.merged_marks).
+                place = next(place for place in places.values()
+                             if row["name"] in {s["name"] for s in place["sections"]})
+                section = next(s for s in place["sections"] if s["name"] == row["name"])
                 has = f"$botw_seed_has|{row['id']}"
-                self.assertEqual((place["visibility_rules"], place["sections"][0]["visibility_rules"]),
-                                 ([[toggle, has]], [[has]]))
+                self.assertIn([toggle, has], place["visibility_rules"])
+                self.assertEqual(section["visibility_rules"], [[has]])
                 self.assertEqual(place["map_locations"][0]["shape"], shape)
         # A shrine's chests in one square beside it, shown with one of them.
         chests = [row for row in self.cat.CHESTS if row.get("dungeon") == "Shora Hah Shrine"]
@@ -187,7 +198,7 @@ class PackTests(unittest.TestCase):
         for other in places.values():
             if other is not place:
                 there = other["map_locations"][0]
-                reach = (at["size"] + there.get("size", 30)) / 2
+                reach = (at["size"] + there.get("size", poptracker.LOCATION_SIZE)) / 2
                 self.assertTrue(abs(at["x"] - there["x"]) >= reach or abs(at["y"] - there["y"]) >= reach, other["name"])
         # Offering k: 4k orbs received and a shrine cleared, on the Great Plateau.
         data = self.pack.read("scripts/data.lua").decode()
@@ -487,6 +498,11 @@ class ReleaseIconTests(unittest.TestCase):
             self.assertFalse(poptracker.fetch_icons(player, url))       # once
             found = poptracker.game_icons(player)
             self.assertEqual((found["paraglider"], found["magnesis"]), (b"glider", b"magnet"))
+            # An earlier version's folder (no keys.txt, an icon missing): fetched again.
+            (player / "release" / poptracker.ICON_KEYS).unlink()
+            (player / "release" / "Magnesis.png").unlink()
+            self.assertTrue(poptracker.fetch_icons(player, url))
+            self.assertEqual(poptracker.game_icons(player)["magnesis"], b"magnet")
 
     def test_an_archive_with_a_path_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:

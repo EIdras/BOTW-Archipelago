@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -46,10 +47,14 @@ POSITIONS = ROOT / "data/location_positions.json"
 PACK_NAME = "botw_archipelago"
 PACK_FOLDER = DATA / "poptracker"
 MAP = "Hyrule"
-SCALE = 0.2                       # map pixels per world unit (MapTex2: 200 px a section)
+# The map's pixels: MapTex1's sections (560 px) brought to 400 px, twice MapTex2's (200 px),
+# sharp when PopTracker zooms in. Sizes on the map are ZOOM times those drawn for MapTex2.
+MAP_LAYER, ZOOM = "MapTex1", 2
+SCALE = 0.2 * ZOOM                # map pixels per world unit
+LOCATION_SIZE = 30 * ZOOM         # a check's square (maps.json)
 # The map is cut to the locations, this many pixels around them: the sea and
 # the borders it leaves out hold none, and PopTracker shows the rest larger.
-MARGIN = 50
+MARGIN = 50 * ZOOM
 SOURCE_FILES = ("tools/build_poptracker.py", "tools/maptex.py", "tools/uitex.py", "tools/bitemico.py",
                 "tools/poptracker_regions.py",
                 "tools/map_regions.py", "data/location_positions.json",
@@ -125,7 +130,7 @@ SPIRIT_ORBS = 4 * sum(CONTAINERS.values())
 # where the game starts, always lit. Its label stands for its map when the pack
 # is built without the game's.
 START_REGION = "Great Plateau"
-REGION_MARKER = 46                # a region's diamond on the big map (regions_on_map), a check's square 30
+REGION_MARKER = 46 * ZOOM         # a region's diamond on the big map (regions_on_map)
 REGION_PANEL = [["Hebra", "Woodland", "Eldin", "Akkala"],
                 ["Tabantha", "Ridgeland", "Central", "Lanayru"],
                 ["Gerudo", START_REGION, "Dueling Peaks", "Hateno"],
@@ -322,6 +327,7 @@ STOCK_ICONS = {"magnesis": "Obj_Magnetglove", "cryonis": "Obj_IceMaker",
 RELEASE_ICONS = tuple(key for key in ICON_NAMES if not key.startswith("dot_"))
 ICONS_URL = "https://github.com/EIdras/BOTW-Archipelago/releases/download/tracker-icons/tracker-icons.zip"
 ICONS_LIMIT = 4 << 20             # bytes: the zip holds a few small PNG
+ICON_KEYS = "keys.txt"            # in folder/release: the RELEASE_ICONS of the version that fetched it
 
 
 def package_icons(folder: Path, target: Path) -> list[str]:
@@ -335,12 +341,15 @@ def package_icons(folder: Path, target: Path) -> list[str]:
 
 
 def fetch_icons(folder: Path = ICONS_FOLDER, url: str = ICONS_URL) -> bool:
-    """The release's icons, once, into folder/release: True when fetched.
-    Nothing when they are there already or the player has their own."""
+    """The release's icons into folder/release: True when fetched. Nothing when every
+    one is there (the player's own count) or when they were fetched by a version that
+    knew them all (ICON_KEYS: the zip may lack some); fetched again otherwise, as an
+    earlier version's folder lacks the icons added since (the Spirit Orb's)."""
     import io
     import urllib.request
     target = folder / "release"
-    if target.is_dir() or all(key in game_icons(folder) for key in RELEASE_ICONS):
+    known = set((target / ICON_KEYS).read_text(encoding="utf-8").split()) if (target / ICON_KEYS).is_file() else set()
+    if set(RELEASE_ICONS) <= known or all(key in game_icons(folder) for key in RELEASE_ICONS):
         return False
     from botw_client.protocol import tls_context       # a new Windows lacks GitHub's root
     with urllib.request.urlopen(url, timeout=15, context=tls_context()) as response:
@@ -360,6 +369,8 @@ def fetch_icons(folder: Path = ICONS_FOLDER, url: str = ICONS_URL) -> bool:
     staging.mkdir(parents=True)
     for name, content in files.items():
         (staging / name).write_bytes(content)
+    (staging / ICON_KEYS).write_text(" ".join(sorted(RELEASE_ICONS)), encoding="utf-8")
+    shutil.rmtree(target, ignore_errors=True)
     staging.rename(target)
     return True
 
@@ -763,19 +774,22 @@ DOT = {"Shrine": "#3a8fd6", "Tower": "#e08a2c", "Divine Beast": "#c94a4a", "Shop
 # 2 490 of them, a check's square 30: a Korok a diamond, a chest a square, a boss a larger
 # diamond; a shrine's or a Divine Beast's chests one square together, beside it
 # (DUNGEON_OFFSET pixels); the quests given at one place one square together.
-SMALL = {"Korok": ("diamond", 18), "Chest": ("rect", 12), "Dungeon Chest": ("rect", 14), "Quest": ("rect", 18),
-         "Offering": ("rect", 18), "Boss": ("diamond", 22)}
+SMALL = {kind: (shape, size * ZOOM) for kind, (shape, size) in {
+    "Korok": ("diamond", 18), "Chest": ("rect", 12), "Dungeon Chest": ("rect", 14), "Quest": ("rect", 18),
+    "Offering": ("rect", 18), "Boss": ("diamond", 22)}.items()}
 # spirit_orbs on statue_checks: the Goddess Statues' offerings, one mark together at
 # the Temple of Time's statue (TwnObj_GoddesStatue_A_01 at (-822.6, 229.6, 2027.4)),
 # the one the Great Plateau's logic counts on; any statue takes them. [x, z], 40 units
 # south of it, clear of the Temple's Korok and chests.
 OFFERINGS_MARK = ("Goddess Statue Offerings", [-822.6, 2067.4])
-DUNGEON_OFFSET = 18
+DUNGEON_OFFSET = 18 * ZOOM
 # A quest's mark that would cover a check's square or a dungeon's chests (its centre
 # nearer than QUEST_CLEAR pixels across and down) moves beside it, once or twice
 # QUEST_CLEAR pixels off, to the first of QUEST_STEPS that is clear (small_marks): the
 # givers stand at the stables', stalls' and shrines' squares.
-QUEST_CLEAR = 24
+QUEST_CLEAR = 24 * ZOOM
+# World units: marks of one kind this close hide each other (MapTex2: 2 px), one mark for them.
+MERGE_DISTANCE = 10.0
 QUEST_STEPS = ((0, 0),) + tuple((dx * k, dz * k) for k in (1, 2) for dx, dz in (
     (0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)))
 # The map's categories, each shown or hidden by a toggle of the "Map" group, all
@@ -792,9 +806,9 @@ SHOW_REGIONS = "show_regions"
 SHOW_LINK, FOLLOW_REGION = "show_link", "follow_region"
 LINK_ROW, LINK_COL = "link_row", "link_col"
 LINK_CELL = 100
-LINK_SIZE = 44                    # pixels of his mark (a check's square 30)
+LINK_SIZE = 44 * ZOOM             # pixels of his mark
 LINK_COLOUR = "#20ffff"           # his buttons' and Universal Tracker's mark (link_dot)
-LINK_ICON_SIZE = 56               # map pixels of Universal Tracker's mark (maps.json)
+LINK_ICON_SIZE = 56 * ZOOM        # map pixels of Universal Tracker's mark (maps.json)
 LINK_ARROWS = 16                  # its arrows, one a turn (botw_world/tracker.py ARROWS)
 # The game map's own mark of Link: an arrow (a mask) and its shadow.
 ARROW_TEXTURES = ("Nt_MapPlayerIconNew_00^s", "Nt_MapPlayerIconNewSh_00^s")
@@ -1201,6 +1215,34 @@ def locations(cat, positions: dict, origin: tuple[int, int] = (0, 0)) -> tuple[l
     return list(places.values()), sections, requirements, maps, regions
 
 
+def merged_marks(rows: list[dict]) -> list[tuple[str, str, list, list]]:
+    """A mark each, but those of one kind within MERGE_DISTANCE of each other (two chests
+    side by side), which would hide each other: one mark, a section each, at their middle,
+    named after their names ("Rimba Beach - Iron Chest 5, Iron Chest 6"; "; " between places:
+    a "/" would cut the section's path)."""
+    groups: list[list[dict]] = []
+    for row in rows:
+        near = [group for group in groups if group[0]["category"] == row["category"]
+                and any(math.dist((row["position"][0], row["position"][2]),
+                                  (other["position"][0], other["position"][2])) <= MERGE_DISTANCE
+                        for other in group)]
+        for group in near[1:]:
+            near[0].extend(group)
+            groups.remove(group)
+        (near[0].append(row) if near else groups.append([row]))
+    marks = []
+    for group in groups:
+        kind = "Korok" if group[0]["category"] == "Korok" else "Chest"
+        names = [row["name"] for row in group]
+        places = {name.split(" - ", 1)[0] for name in names}
+        name = (names[0] if len(names) == 1 else
+                f"{places.pop()} - " + ", ".join(n.split(" - ", 1)[1] for n in names) if len(places) == 1
+                and all(" - " in n for n in names) else "; ".join(names))
+        middle = [sum(row["position"][axis] for row in group) / len(group) for axis in (0, 2)]
+        marks.append((name, kind, group, middle))
+    return marks
+
+
 def small_marks(cat, positions: dict) -> list[tuple[str, str, list, list]]:
     """The small marks: (name, kind of SMALL, locations, [x, z] as positions'),
     a Korok's, a chest's of the surface, a dungeon's chests together, a boss's, and
@@ -1209,9 +1251,7 @@ def small_marks(cat, positions: dict) -> list[tuple[str, str, list, list]]:
     for row in cat.CHESTS:
         if row.get("dungeon"):
             dungeons.setdefault(row["dungeon"], []).append(row)
-    marks = [(row["name"], "Korok" if row["category"] == "Korok" else "Chest", [row],
-              [row["position"][0], row["position"][2]])
-             for row in cat.KOROKS + cat.CHESTS + cat.MASTER_CHESTS if not row.get("dungeon")]
+    marks = merged_marks([row for row in cat.KOROKS + cat.CHESTS + cat.MASTER_CHESTS if not row.get("dungeon")])
     marks += [(row["name"], "Boss", [row], [row["position"][0], row["position"][2]]) for row in cat.BOSSES]
     marks += [(f"{dungeon} Chests", "Dungeon Chest", rows,
                [value + DUNGEON_OFFSET / SCALE for value in positions[dungeon]])
@@ -1448,8 +1488,9 @@ def region_views(where: np.ndarray | None, margin: float = 0.9) -> dict[str, lis
     views = {}
     for region in sorted(set(where.ravel()) - {None}):
         ys, xs = np.nonzero(where == region)
-        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        zoom = max(1.0, margin * min(width / (x1 - x0), height / (y1 - y0)))
+        # A pixel or two of a region away from it (the tower areas' sampling) would widen its frame.
+        (x0, x1), (y0, y1) = (np.percentile(values, [0.1, 99.9]).astype(int) + (0, 1) for values in (xs, ys))
+        zoom = max(1.0, margin * min(width / int(x1 - x0), height / int(y1 - y0)))
         views[region] = [round(zoom, 2), int((x0 + x1) // 2), int((y0 + y1) // 2)]
     return views
 
@@ -1471,7 +1512,7 @@ def link_marks(where: np.ndarray | None, box: tuple[int, int, int, int]) -> tupl
             if where is not None and (where[y0:int(y0 + cell), x0:int(x0 + cell)] == None).all():  # noqa: E711
                 continue
             spots.append({"map": MAP, "x": int(x0 + cell / 2), "y": int(y0 + cell / 2), "size": LINK_SIZE,
-                          "border_thickness": 4, "shape": "diamond",
+                          "border_thickness": 4 * ZOOM, "shape": "diamond",
                           "restrict_visibility_rules": [[f"{LINK_ROW}:{row + 1}", f"{LINK_COL}:{col + 1}"]],
                           "force_invisibility_rules": [[f"{LINK_ROW}:{row + 2}"], [f"{LINK_COL}:{col + 2}"]]})
     # Blue, the colour of no check: a section only to look ({}); scripts/uat.lua adds a white glow
@@ -1510,7 +1551,8 @@ def regions_on_map(cat, crop: np.ndarray, places: list, where: np.ndarray | None
         return []
     checks = [(spot["x"], spot["y"]) for place in places for spot in place["map_locations"]]
     regions = [START_REGION, *sorted(cat.MAPS)]
-    drawn = poptracker_regions.on_map(crop, where, regions, checks, lambda text: glyphs(text, 3, 2))
+    drawn = poptracker_regions.on_map(crop, where, regions, checks,
+                                       lambda text: glyphs(text, 3 * ZOOM, 2 * ZOOM), zoom=ZOOM)
     markers = []
     for region, (x, y) in drawn.items():
         rules = []
@@ -1520,7 +1562,7 @@ def regions_on_map(cat, crop: np.ndarray, places: list, where: np.ndarray | None
         markers.append({
             "name": f"{region} Region", "visibility_rules": [["$botw_regions_shown", SHOW_REGIONS]],
             "sections": [{"name": "Region", "access_rules": rules}],
-            "map_locations": [{"map": MAP, "x": x, "y": y, "size": REGION_MARKER, "border_thickness": 4,
+            "map_locations": [{"map": MAP, "x": x, "y": y, "size": REGION_MARKER, "border_thickness": 4 * ZOOM,
                                "shape": "diamond"}]})
     return markers
 
@@ -1546,7 +1588,7 @@ def build(content: Path | None, output: Path, icons: Path = ICONS_FOLDER) -> tup
     game_map = False
     if content is not None:
         try:
-            image = maptex.assemble(content)
+            image = maptex.assemble(content, MAP_LAYER, int(maptex.SECTION * SCALE))
             game_map = True
         except (OSError, ValueError):
             image = plain_map()
@@ -1583,7 +1625,7 @@ def build(content: Path | None, output: Path, icons: Path = ICONS_FOLDER) -> tup
     files["locations/regions.json"] = json.dumps(markers, indent=1).encode()
     files["locations/link.json"] = json.dumps(link, indent=1).encode()
     files["maps/maps.json"] = json.dumps([{
-        "name": MAP, "location_size": 30, "location_border_thickness": 3,
+        "name": MAP, "location_size": LOCATION_SIZE, "location_border_thickness": 3 * ZOOM,
         "location_icon_size": LINK_ICON_SIZE,   # Universal Tracker's own, PopTracker skips it
         "img": "images/map.png"}], indent=1).encode()
     files["layouts/tracker.json"] = json.dumps(layouts(cat, drawn), indent=1).encode()
