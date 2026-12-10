@@ -145,9 +145,11 @@ DEPENDENCIES = {
     "Water_Relic_Activated": (), "Water_Relic_Step1_1": (),
     "Water_Relic_ArmorSend": (),        # set past the Zora King's gift, which build.py only empties
 }
-# A quest whose Adventure Log place is a region's name marked in another tower's area: its giver's
-# place (map unit, actor). Wabbin stands at the Lover's Pond, west of Lurelin.
-GIVERS = {"FironeMini_HeartPond": ("H-8", "Npc_SouthernVillage016")}
+# A quest whose Adventure Log place is marked far from its giver: the giver's place (map unit, actor).
+# Wabbin stands at the Lover's Pond, west of Lurelin (a region's name marked in another tower's area);
+# Toffa at the mouth of Gerudo Canyon, whose name is marked at its south end.
+GIVERS = {"FironeMini_HeartPond": ("H-8", "Npc_SouthernVillage016"),
+          "Gerudo_HorseBuyer": ("C-6", "Npc_HorseBuyer")}
 # Regions without a map.
 MAPLESS = ("Great Plateau", "Hyrule Castle")
 # The marks of a place, by preference: a marker of the map, a pointer, an area.
