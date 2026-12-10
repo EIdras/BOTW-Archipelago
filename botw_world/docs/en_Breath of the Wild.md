@@ -341,7 +341,8 @@ region. The map shows each region's four runes under its tower, dark until the r
 after.
 
 The first copy of a rune gives the rune; the next ones only open more regions to it. Purah's upgrades are two items
-of their own, "Remote Bomb+" and "Stasis+", which work wherever their rune does. The logic asks for the copy of a
+of their own, "Remote Bomb+" and "Stasis+", which work wherever their rune does; one received before its rune
+comes with the rune's first copy. The logic asks for the copy of a
 location's region; with `sanctum_runes`, one copy of each rune, from any region, opens the sanctum. The option adds
 56 items, so a seed needs room for them: more Koroks (`korok_count`), or chests or quests as locations.
 

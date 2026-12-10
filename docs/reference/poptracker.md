@@ -24,7 +24,8 @@ game, so that no file of the game is in the repository.
 - **The map** (`tools/maptex.py`): the base game's `UI/MapTex/MainField`, one Yaz0 BFRES a section (Z, A..K by 0..9,
   1000 world units each; the MainField spans x -6000..6000, z -5000..5000). Each holds one Wii U texture: BC1
   (`0x431`), tile mode 4, addressed as `tools/bitemico.py` does (for 64-bit blocks, the micro-tile order is
-  x0 y0 x1 x2 y1 y2, checked on the map's roads). The layer `MapTex2` (200 px a section) gives a 2400 x 2000 map. A
+  x0 y0 x1 x2 y1 y2, checked on the map's roads). The layer `MapTex1` (560 px a section), averaged down to 400 px,
+  gives a 4800 x 4000 map: twice the detail of `MapTex2` (200 px), every size in map pixels doubled (`ZOOM`). A
   section's variants (`_0`, `_16`...) are other states of the place; the plain name is used. Without a base game
   folder (a `.wud`/`.wua` game, or a NUS one: `title.tmd` and encrypted `.app` files), the map is a plain grid; so it is when the map cannot be read (its drive
   disconnected), and the stamp is then the one of no game, so that the next session builds it again.
@@ -69,7 +70,8 @@ game, so that no file of the game is in the repository.
   his NPC, a stall at its merchant, the Master Sword at its pedestal, Purah's upgrades at her lab, a song of the
   Champions' Ballad at its Divine Beast's marker, Ganon at Hyrule Castle. One square on the map can hold several
   locations: a stable's two Beedle items, a stall's, a beast and its heart, a plateau shrine and its terminal,
-  Purah's three upgrades. The Goddess Statue's offerings (`spirit_orbs` on `statue_checks`) share one small mark
+  Purah's three upgrades. Chests or Koroks within 10 world units of each other share one mark too, named after
+  them all (`merged_marks`): none hides another. The Goddess Statue's offerings (`spirit_orbs` on `statue_checks`) share one small mark
   at the Temple of Time's statue (`OFFERINGS_MARK`), shown once connected to a seed that has them: any statue
   takes an offering (one flow, one counter), the mark stands at the one the logic counts on. Their rule is the
   world's, 4×k Spirit Orbs received, and one shrine cleared (the tracker's count, as the statue asks).
@@ -114,7 +116,8 @@ game, so that no file of the game is in the repository.
   The game draws no image of most items, and only stand-ins of the others (an armour's effect, an inventory tab,
   white masks): the icons of every item of the grid (`RELEASE_ICONS`, 50) are published apart from the code: `tracker-icons.zip`, the file attached to the GitHub release
   `tracker-icons` (Nintendo's images, never committed). The launcher, when it builds the pack, and the command by
-  hand fetch it once into `<data>/poptracker/icons/release` (`fetch_icons`: PNG files only, no paths, 4 MB at most;
+  hand fetch it into `<data>/poptracker/icons/release` when some are missing, and again when an earlier version
+  fetched it (`keys.txt` names the icons that version knew) (`fetch_icons`: PNG files only, no paths, 4 MB at most;
   the client's TLS roots, Windows' and certifi's, as a new Windows lacks GitHub's); offline, the game's stand-ins
   and the labels stay. The maintainer makes it from a folder of icons: `tools/build_poptracker.py --icons <folder> --package-icons
   tracker-icons.zip`. Removing that file withdraws the images without touching the code or its history.

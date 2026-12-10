@@ -218,7 +218,8 @@ the hints, keeps the last ones in the seed's folder, and asks for one through th
 room).
 
 **Room links** (`core/room_link.py`). The room's page lists each player with their game, the room's address and their
-slot file (`/dl_patch/`); opening it also wakes a sleeping room. Archipelago's API (`room_status`) is not used: for a
+slot file (`/dl_patch/`); opening it also wakes a sleeping room. A seed added from it keeps the room's address, read
+again a few times while a woken room shows none yet. Archipelago's API (`room_status`) is not used: for a
 game the web host does not know, its download points at `/slot_file/`, which only serves the games it knows.
 
 **Logs.** `logs.py` writes everything to `logs/launcher.log` in the data folder (rotated), whatever level the Logs

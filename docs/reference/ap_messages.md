@@ -199,7 +199,12 @@ The items a **release or a collect** sends at once come the same way, named by o
 without their journal lines. Archipelago marks no item as released: the server's notice tells it (PrintJSON `Release`
 with the released slot, `Collect` with this slot), and the items it sends arrive within seconds of it
 (`BULK_WINDOW_SECONDS`, 15). Items of a live packet (not the ones a connection sends again) arrived that close to a
-notice, and for a release those of the released world, are given quietly (`BotwClientRuntime._mark_bulk`). A trap
+notice, and for a release those of the released world, are given quietly (`BotwClientRuntime._mark_bulk`). After
+this slot's goal, its own collect or release gives its progression only: the other items are passed over by skip
+entries (`APD_SKIP_0001`..`APD_SKIP_0400`, in the quiet flowchart, each raising the cursor by a power of two of
+items) and counted by the window ("N more not given: goal reached"). A regional rune's copy after the first has
+no effect in the game (its regions are read from the received items): it is passed over too, and named. The item
+that reached the goal keeps its window; what this slot's release sends to the others is one journal line. A trap
 still strikes and a rune keeps its download screen. A release that happened while the client was away cannot be told
 apart: its items come one by one, as usual. The journal says once that they are coming ("N items of a release on their
 way"). A step after a silent twin waits `QUIET_SETTLE_FRAMES` (20) instead of `SETTLE_FRAMES`: a silent twin neither
@@ -298,10 +303,12 @@ Screens, as numbered by the factory `0x0305EB18`: `0x1F` pause menu, `0x22` inve
   20 frames, as after the terminal, and the rune's selection (`PlayerEquipItemType`). Given back after a reload, a rune
   gets its flag and its selection only.
 - A rune's "+" (`IsPowerUp`) follows Purah's order instead (`Demo032_0` Event262, Event159/Event160, Event285,
-  Event258): the screen, the voice, the "+" flag, `Demo_PowerupRune` for Stasis, then the menu's close.
+  Event258): the screen, the voice, the "+" flag, `Demo_PowerupRune` for Stasis, then the menu's close. With
+  regional runes, a "+" received before any copy of its rune is committed without effect (a skip entry) and comes
+  with the rune's first copy: its download, then the "+"'s silent twin (the catalogue's `upgraded` variant).
 - The HUD's rune icon: the shortcut screen (`MainShortCut_00`, pane `Pa_MainU_00`) sets it by `0x02fc85a4(screen,
   rune)`, which returns at once when `screen+0x1bd4` already holds that rune; a "+" does not change the rune, so the
-  icon stayed the base one. Once a "+" is committed, the client writes -1 there if it holds the rune just upgraded
+  icon stayed the base one. Once a "+" is committed (its screen, or its silent twin's Lv2 flag), the client writes -1 there if it holds the rune just upgraded
   (`botw_client/rune_icon.py`): the game calls its setter again by itself, about 1.5 s later, and shows the "+" icon.
 - The terminal's cameras and animations, its music and the `Guide_ItemUse` tip are not reproduced. The animation in
   which Link puts the Slate away is made for the Slate laid on the terminal, and looks slightly odd outside of it.
