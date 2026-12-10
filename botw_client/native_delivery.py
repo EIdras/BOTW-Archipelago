@@ -150,17 +150,21 @@ class NativeDeliveryCatalog:
         names = value.get("attackers") if isinstance(value, dict) else None
         return {str(k): str(v) for k, v in names.items()} if isinstance(names, dict) else {}
 
-    def steps(self, item_name: str, received_before: int = 0) -> list[dict]:
+    def steps(self, item_name: str, received_before: int = 0, variant: str = "") -> list[dict]:
         item = self.data["items"].get(item_name)
         if item is None:
             reason = self.data.get("unsupported", {}).get(item_name,
                                                            "item missing from the catalog")
             raise KeyError(f"{item_name}: {reason}")
         variants = item.get("variants", {})
-        if "default" in variants:
+        if variant:
+            if variant not in variants:
+                raise ValueError(f"{item_name}: no {variant} variant")
+            selected = variants[variant]
+        elif "default" in variants:
             selected = variants["default"]
         else:
-            tiers = sorted(int(key) for key in variants)
+            tiers = sorted(int(key) for key in variants if key.isdigit())
             if not tiers:
                 raise ValueError(f"{item_name}: no native variant")
             selected = variants[str(min(received_before, tiers[-1]))]
@@ -173,13 +177,25 @@ class NativeDeliveryCatalog:
                 raise ValueError(f"{item_name}: inconsistent step metadata")
         return selected
 
+    def has_variant(self, item_name: str, variant: str) -> bool:
+        return variant in self.data["items"].get(item_name, {}).get("variants", {})
+
+    def skip_sizes(self) -> list[int]:
+        """How many items one skip entry passes at once (a catalogue before them: none)."""
+        return sorted(int(size) for size in self.data.get("skip", {}))
+
     def resolve(self, command: DeliveryCommand) -> tuple[str, dict]:
-        steps = self.steps(command.item_name, command.received_before)
-        if command.step_count != len(steps) or command.step >= len(steps):
-            raise BackendContractError(
-                f"{command.item_name}: command {command.step}/{command.step_count}, "
-                f"catalog {len(steps)} steps")
-        step = steps[command.step]
+        if command.skip:
+            step = self.data.get("skip", {}).get(str(command.skip))
+            if step is None:
+                raise BackendContractError(f"no catalog entry skipping {command.skip} items")
+        else:
+            steps = self.steps(command.item_name, command.received_before, command.variant)
+            if command.step_count != len(steps) or command.step >= len(steps):
+                raise BackendContractError(
+                    f"{command.item_name}: command {command.step}/{command.step_count}, "
+                    f"catalog {len(steps)} steps")
+            step = steps[command.step]
         if int(step.get("cursor_delta", -1)) != command.next_cursor - command.cursor:
             raise BackendContractError(
                 f"{command.item_name}: invalid catalog cursor delta")
@@ -496,7 +512,9 @@ class CemuNativeDeliveryBackend:
     def _refresh_rune_icon(self, step: dict, equip: int | None) -> str:
         """After a rune's "+" (its rune now in hand), have the HUD ask its icon
         again: it keeps the base one otherwise (botw_client/rune_icon.py)."""
+        from .rune_icon import UPGRADE_FLAGS
         if equip is None or not any(m.get("kind") == "rune_power_up"
+                                    or (m.get("kind") == "set_bool" and m.get("target") in UPGRADE_FLAGS)
                                     for m in step.get("mutations", ())):
             return ""
         refresh = getattr(self.game, "refresh_rune_icon", None)
@@ -1067,7 +1085,7 @@ class CemuNativeDeliveryBackend:
                     if cursor_now == command.next_cursor:
                         self._committed_at = self._frame()
                         # A trap's twin is spent without its strike: silent too.
-                        self._settle = QUIET_SETTLE_FRAMES if twin else SETTLE_FRAMES
+                        self._settle = QUIET_SETTLE_FRAMES if twin or command.skip else SETTLE_FRAMES
                         detail = "; ".join(filter(None, (
                             self._sync_selection(equip, selection),
                             self._refresh_rune_icon(step, equip))))

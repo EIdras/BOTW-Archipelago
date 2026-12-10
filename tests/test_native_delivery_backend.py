@@ -191,6 +191,37 @@ class NativeDeliveryBackendTests(unittest.TestCase):
         self.assertEqual(calls, [("OperationGuide", "APD_CORE_00Q"),
                                  ("Demo007_1", "APD_CORE_00")])
 
+    def test_a_skip_passes_several_items_by_its_entry_then_waits_little(self):
+        from botw_client.native_delivery import QUIET_SETTLE_FRAMES
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        data["skip"] = {"4": {"entry": "APD_SKIP_0004", "flow": "OperationGuide", "cursor_delta": 4 << 8}}
+        data["items"]["Progressive"]["variants"]["upgraded"] = data["items"]["Set"]["variants"]["default"]
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        frame, calls = [1000], []
+        self.game.frame_tick = lambda: frame[0]
+
+        def request(_process, _cave, _number, checkpoint, **kwargs):
+            calls.append((kwargs["flow"], kwargs["entry"]))
+            checkpoint({"status": "prepared"})
+            self.values[flag("APReceivedCursor")] += self.delta
+            return {"native_return": 1}
+
+        backend = self.backend(request)
+        self.assertEqual(backend.catalog.skip_sizes(), [4])
+        self.delta = 4 << 8
+        result = backend.deliver(DeliveryCommand("seed", 2, 7, "Core", skip=4))
+        self.assertEqual((result.status, result.cursor), (DeliveryStatus.APPLIED, 11 << 8))
+        self.assertEqual(calls, [("OperationGuide", "APD_SKIP_0004")])
+        with self.assertRaisesRegex(Exception, "skipping 2 items"):
+            backend.deliver(DeliveryCommand("seed", 2, 11, "Core", skip=2))
+        # A named variant is asked by name; the tiers stay those of received_before.
+        frame[0] += QUIET_SETTLE_FRAMES
+        self.delta = 1
+        result = backend.deliver(DeliveryCommand("seed", 2, 11, "Progressive", 0, 2, variant="upgraded"))
+        self.assertEqual(result.status, DeliveryStatus.APPLIED)
+        self.assertEqual(calls[-1], ("Demo007_1", "APD_SET_00"))
+        self.assertEqual(backend.catalog.steps("Progressive", 5)[0]["entry"], "APD_TIER1")
+
     def test_after_a_silent_twin_the_next_step_comes_sooner(self):
         # A release's items, silent one after the other.
         from botw_client.native_delivery import QUIET_SETTLE_FRAMES, SETTLE_FRAMES

@@ -67,7 +67,7 @@ def runtime():
     class Deliveries:
         def deliver(self, command):
             backend.commands.append(command)
-            r.cursor = (command.index + 1) << 8
+            r.cursor = command.next_cursor
             return DeliveryResult(DeliveryStatus.APPLIED, r.cursor, "")
 
     r.deliveries = Deliveries()
@@ -200,6 +200,183 @@ class BulkTests(unittest.TestCase):
         r.ap.bulk_notices = [(99.0, None)]
         r._mark_bulk()
         self.assertEqual([i for i in range(5) if r._bulk(i)], [0, 1])
+
+    def test_the_item_that_reached_our_goal_keeps_its_window(self):
+        # Our goal sent as item 0 came: our collect follows, item 1 with it.
+        r, _backend = self.bulk_runtime()
+        r.ap.bulk_notices = [(100.5, None)]
+        r.ap.received_at = {0: 100.0, 1: 100.6}
+        r._goal_sent_at = 100.2
+        r._mark_bulk()
+        self.assertEqual(r.state["bulk"], [1])
+
+    def test_our_own_release_says_what_it_sent_in_one_line(self):
+        import time
+        from types import SimpleNamespace
+        r, _backend = self.bulk_runtime()
+        notes, queue = [], asyncio.Queue()
+        r._journal_note = lambda markup, tag=None: notes.append(markup)
+        r.log = lambda *_: None
+        r.ap.messages = queue
+        r.ap.bulk_notices = [(time.monotonic(), 1)]
+        for receiving, sender in ((2, 1), (3, 1), (1, 1), (1, 2)):
+            queue.put_nowait(SimpleNamespace(text=f"to {receiving}", kind="ItemSend", nodes=(),
+                                             receiving=receiving, sender=sender, slot=None))
+        r._collect_messages()
+        # Ours to ourselves and another's to us stay; the two sent to others make one line.
+        self.assertEqual([m["receiving"] for m in r.state["message_queue"]], [1, 1])
+        self.assertEqual(notes, [])
+        r._release_sends_at -= 3.0
+        r._collect_messages()
+        self.assertEqual(notes, ["{1}2 items{/} of your world sent to the other players"])
+
+    def test_after_our_goal_our_collect_gives_its_progression_only(self):
+        # Items 0-6 come with our collect after our goal; 3 alone is progression.
+        r, backend = self.bulk_runtime()
+        r.ap.received_items = {i: NetworkItem(3, 20 + i, 2, 1 if i == 3 else 0) for i in range(7)}
+        r.ap.received_at = {i: 100.0 for i in range(7)}
+        r.ap.bulk_notices = [(100.5, None)]
+        r.state.update(goal_sent=True, apply_queue=list(range(7)), presentation_completed=list(range(7)))
+        backend.catalog.skip_sizes = lambda: [1, 2, 4, 8]
+        r._mark_bulk()
+        self.assertEqual(r.state["bulk_own"], list(range(7)))
+        while r.state["apply_queue"]:
+            asyncio.run(r._apply_one_received_native())
+            r.state["apply_queue"] = [i for i in range(7) if i >= r.cursor >> 8]
+        # Skipped in powers of two, the progression item given quietly between.
+        self.assertEqual([(c.index, c.skip) for c in backend.commands], [(0, 2), (2, 1), (3, 0), (4, 2), (6, 1)])
+        self.assertTrue(backend.commands[2].quiet)
+        r._flush_replay_summary()
+        self.assertEqual(r.state["summary_queue"][0]["lines"], ["Korok Seed", "6 more not given: goal reached"])
+        self.assertEqual(r.state["skipped_count"], 0)
+
+    def test_a_runes_plus_before_the_rune_comes_with_it(self):
+        r, backend = self.bulk_runtime()
+        notes = []
+        r._journal_note = lambda markup, tag=None: notes.append(markup)
+        rune = "Progressive Remote Bomb"
+        r.game.item_map = {"Remote Bomb+": {"delivery": {"kind": "rune_upgrade", "rune": rune}},
+                           "Remote Bomb (Hebra)": {"delivery": {"kind": "regional_rune", "rune": rune}}}
+        names = {6: "Remote Bomb+", 7: "Remote Bomb (Hebra)"}
+        r.ap.item_name = lambda item: names[item.item]
+        r.ap.received_items = {0: NetworkItem(6, 10, 2, 1), 1: NetworkItem(7, 11, 2, 1)}
+        r.ap.bulk_notices = []
+        r.state.update(apply_queue=[0, 1], presentation_completed=[0, 1])
+
+        class Catalog:
+            def skip_sizes(self):
+                return [1, 2]
+
+            def has_variant(self, name, variant):
+                return name == "Remote Bomb (Hebra)" and variant == "upgraded"
+
+            def steps(self, name, before, variant=""):
+                step = {"entry": "APD", "quiet_entry": "APD_Q", "mutations": []}
+                return [step, step] if variant == "upgraded" else [step]
+        backend.catalog = Catalog()
+        while r.state["apply_queue"]:
+            asyncio.run(r._apply_one_received_native())
+            r.state["apply_queue"] = [i for i in range(2) if i >= r.cursor >> 8]
+        self.assertEqual([(c.index, c.step, c.skip, c.variant) for c in backend.commands],
+                         [(0, 0, 1, ""), (1, 0, 0, "upgraded"), (1, 1, 0, "upgraded")])
+        self.assertEqual(notes, ["{1}Remote Bomb+{/} comes with your first Remote Bomb",
+                                 "{1}Remote Bomb+{/} given with it"])
+
+    def plus_runtime(self, order):
+        """The received items in `order`, with the real count of the copies received before."""
+        r, backend = self.bulk_runtime()
+        rune = "Progressive Remote Bomb"
+        r.game.item_map = {"Remote Bomb+": {"delivery": {"kind": "rune_upgrade", "rune": rune}},
+                           "Remote Bomb (Hebra)": {"delivery": {"kind": "regional_rune", "rune": rune}},
+                           "Remote Bomb (Lake)": {"delivery": {"kind": "regional_rune", "rune": rune}}}
+        ids = {name: number for number, name in enumerate(r.game.item_map, start=6)}
+        r.ap.item_name = lambda item: {v: k for k, v in ids.items()}[item.item]
+        r.ap.received_items = {i: NetworkItem(ids[name], 10 + i, 2, 1) for i, name in enumerate(order)}
+        r.ap.bulk_notices = []
+        del r._received_before
+        r._journal_note = lambda markup, tag=None: None
+        r.state.update(apply_queue=list(range(len(order))), presentation_completed=list(range(len(order))))
+
+        class Catalog:
+            def skip_sizes(self):
+                return [1]
+
+            def has_variant(self, name, variant):
+                return name.startswith("Remote Bomb (") and variant == "upgraded"
+
+            def steps(self, name, before, variant=""):
+                step = {"entry": "APD", "quiet_entry": "APD_Q", "mutations": []}
+                return [step, step] if variant == "upgraded" else [step]
+        backend.catalog = Catalog()
+        while r.state["apply_queue"]:
+            asyncio.run(r._apply_one_received_native())
+            r.state["apply_queue"] = [i for i in range(len(order)) if i >= r.cursor >> 8]
+        return [(c.index, c.skip, c.variant, c.received_before) for c in backend.commands if c.step == 0]
+
+    def test_a_plus_after_its_rune_is_given_as_it_comes(self):
+        self.assertEqual(self.plus_runtime(["Remote Bomb (Hebra)", "Remote Bomb+"]),
+                         [(0, 0, "", 0), (1, 0, "", 0)])
+
+    def test_the_second_copy_after_a_plus_is_only_a_region_more(self):
+        self.assertEqual(self.plus_runtime(["Remote Bomb+", "Remote Bomb (Hebra)", "Remote Bomb (Lake)"]),
+                         [(0, 1, "", 0), (1, 0, "upgraded", 0), (2, 0, "", 1)])
+
+    def test_after_our_goal_a_rune_copy_with_nothing_left_to_give_is_passed_and_named(self):
+        r, backend = self.bulk_runtime()
+        rune = "Progressive Remote Bomb"
+        regional = {"delivery": {"kind": "regional_rune", "rune": rune}}
+        r.game.item_map = {"Remote Bomb (Hebra)": regional, "Remote Bomb (Lake)": regional,
+                           "Remote Bomb (Faron)": regional}
+        order = ["Remote Bomb (Hebra)", "Remote Bomb (Lake)", "Korok Seed", "Remote Bomb (Faron)"]
+        ids = {name: number for number, name in enumerate(order, start=6)}
+        r.ap.item_name = lambda item: {v: k for k, v in ids.items()}[item.item]
+        r.ap.received_items = {i: NetworkItem(ids[name], 10 + i, 2, 0 if name == "Korok Seed" else 1)
+                               for i, name in enumerate(order)}
+        r.ap.received_at = {i: 100.0 for i in range(4)}
+        r.ap.bulk_notices = [(100.5, None)]
+        r.state.update(goal_sent=True, apply_queue=list(range(4)), presentation_completed=list(range(4)))
+
+        class Catalog:
+            def skip_sizes(self):
+                return [1, 2, 4]
+
+            def has_variant(self, name, variant):
+                return False
+
+            def steps(self, name, before, variant=""):
+                if name.startswith("Remote Bomb (") and before:
+                    return [{"entry": "APD_1", "mutations": [{"kind": "already_owned"}]}]
+                return [{"entry": "APD_0", "quiet_entry": "APD_0Q", "mutations": [{"kind": "rune_download"}]}]
+        backend.catalog = Catalog()
+        r._mark_bulk()
+        while r.state["apply_queue"]:
+            asyncio.run(r._apply_one_received_native())
+            r.state["apply_queue"] = [i for i in range(4) if i >= r.cursor >> 8]
+        self.assertEqual([(c.index, c.skip) for c in backend.commands], [(0, 0), (1, 2), (3, 1)])
+        self.assertEqual(r.state["skipped_count"], 1)
+        self.assertEqual(r.state["bulk_batch"], order[:2] + order[3:])
+
+    def test_before_our_goal_nothing_is_skipped(self):
+        r, backend = self.bulk_runtime()
+        r.ap.bulk_notices = [(99.0, None)]
+        backend.catalog.skip_sizes = lambda: [1, 2]
+        r._mark_bulk()
+        self.assertEqual(r.state["bulk_own"], [])
+        self.assertEqual(r._skip_run(0, 0), 0)
+
+    def test_after_our_goal_another_worlds_release_is_given_whole(self):
+        # Only our own collect or release is passed over: world 2's comes as before.
+        r, backend = self.bulk_runtime()
+        r.state.update(goal_sent=True)
+        backend.catalog.skip_sizes = lambda: [1, 2, 4]
+        r._mark_bulk()
+        self.assertEqual(r.state["bulk_own"], [])
+        while r.state["apply_queue"]:
+            asyncio.run(r._apply_one_received_native())
+            r.state["apply_queue"] = [i for i in range(5) if i >= r.cursor >> 8]
+        self.assertEqual([c.skip for c in backend.commands], [0] * len(backend.commands))
+        self.assertEqual(sorted({c.index for c in backend.commands}), [0, 1, 2, 3, 4])
+        self.assertEqual(int(r.state.get("skipped_count", 0)), 0)
 
     def test_released_items_come_quietly_then_one_summary(self):
         r, backend = self.bulk_runtime()

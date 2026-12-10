@@ -132,6 +132,14 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("synced", result.detail)
         self.assertIn("rune icon asked again", result.detail)
 
+    def test_a_silent_plus_refreshes_it_too(self):
+        # The "+" given by its twin: with a release, or after a regional rune's "+" came first.
+        data = json.loads(self.catalog.read_text(encoding="utf-8"))
+        data["items"]["Stasis+"]["variants"]["default"][0]["mutations"][0]["kind"] = "set_bool"
+        self.catalog.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.deliver("Stasis+").status, DeliveryStatus.APPLIED)
+        self.assertEqual(self.refreshed, [3])
+
     def test_a_rune_download_does_not(self):
         result = self.deliver("Stasis")
         self.assertEqual(result.status, DeliveryStatus.APPLIED)

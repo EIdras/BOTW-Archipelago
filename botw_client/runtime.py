@@ -6,10 +6,12 @@ import copy
 import json
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from .backend import DeliveryCommand, DeliveryCoordinator, DeliveryStatus
 from .compatibility import CLIENT_SCHEMAS
+from .delivery_plan import UPGRADED
 from .items import TRIFORCE_PIECE, delivery_key, triforce_line
 from .game import BotwGame, GameNotReady, game_starting
 from .locations import (BOSS_NAMES, CHEST_NUMBERS, CHESTS_SENT_WITH, KOROK_NAMES, OFFERING_NAMES, QUEST_NAMES, RETIRED_LOCATIONS,
@@ -48,6 +50,8 @@ JOURNAL_BLOCK_SECONDS = 8.0
 # A release or a collect: the server's notice (PrintJSON Release, Collect) and
 # the items it sends come within this many seconds of each other.
 BULK_WINDOW_SECONDS = 15.0
+# The lines of our own release are said in one once none came for this long.
+RELEASE_SENDS_QUIET_SECONDS = 2.0
 # The game not there yet at launch is waited for quietly; after this long, the
 # player is told what to try.
 GAME_START_PATIENCE_SECONDS = 300.0
@@ -1205,9 +1209,15 @@ class BotwClientRuntime:
         name = self.ap.item_name(item)
         if not name:
             raise FatalClientError(f"AP item {item.item} without a name in the data package")
+        run = 1 if step == 0 and self._upgrade_waits(index, name) else self._skip_run(index, step)
+        if run:
+            await self._skip_items(index, name, run)
+            return
         before = self._received_before(index, name)
+        variant = self._rune_variant(index, name, before)
         try:
-            steps = self.deliveries.backend.catalog.steps(name, before)
+            steps = (self.deliveries.backend.catalog.steps(name, before, variant) if variant
+                     else self.deliveries.backend.catalog.steps(name, before))
         except (KeyError, ValueError) as exc:
             raise FatalClientError(f"AP item without a native delivery: {exc}") from exc
         if step >= len(steps):
@@ -1233,7 +1243,8 @@ class BotwClientRuntime:
         if (not restored and self._bulk(index) and not self.state.get("bulk_batch")
                 and not getattr(self, "_bulk_told", False)):
             # Their lines are not shown: the journal says they are coming.
-            count = sum(1 for value in self.state["apply_queue"] if self._bulk(int(value)))
+            count = sum(1 for value in self.state["apply_queue"]
+                        if self._bulk(int(value)) and not self._skippable(int(value)))
             self._journal_note(f"{{1}}{count} items{{/}} of a release on their way, "
                                "listed once all are given")
             self._bulk_told = True
@@ -1257,7 +1268,7 @@ class BotwClientRuntime:
         command = DeliveryCommand(
             self._session_identity[0], self._session_identity[2], index, name,
             step, len(steps), before, quiet=quiet or unmapped,
-            pickup=self._repeat_filler(index) and not dropped, drop=dropped)
+            pickup=self._repeat_filler(index) and not dropped, drop=dropped, variant=variant)
         result = await asyncio.to_thread(self.deliveries.deliver, command)
         if result.status in (DeliveryStatus.APPLIED,
                              DeliveryStatus.ALREADY_APPLIED):
@@ -1293,6 +1304,8 @@ class BotwClientRuntime:
                 actor = self._pickup_actor(name)
                 if actor:
                     self._pickups.append((actor, PICKUP_ATTEMPTS))
+            if variant and step == len(steps) - 1 and not restored:
+                self._journal_note(f"{{1}}{' / '.join(self._rune_upgrades(name))}{{/}} given with it")
             self._native_delivery_retry_after = 0.0
             self._discover_received()
             self.log(f"native step committed #{index}/{step}: {name}"
@@ -1327,6 +1340,128 @@ class BotwClientRuntime:
         raise FatalClientError(
             f"native delivery #{index}/{step} blocked ({result.status.value}): "
             f"{result.detail}")
+
+    def _rune_upgrades(self, name: str) -> list[str]:
+        """regional_runes: the "+" of the rune `name` is a copy of (Remote Bomb+)."""
+        item_map = getattr(getattr(self, "game", None), "item_map", None) or {}
+        rune = item_map.get(name, {}).get("delivery", {}).get("rune")
+        return [other for other, entry in item_map.items()
+                if rune and entry.get("delivery") == {"kind": "rune_upgrade", "rune": rune}]
+
+    def _upgrade_waits(self, index: int, name: str) -> bool:
+        """regional_runes: a rune's "+" before any copy of the rune would leave its
+        icon on the HUD and an empty slot, the rune unusable: passed over, it comes
+        with the rune's first copy (_rune_variant)."""
+        item_map = getattr(getattr(self, "game", None), "item_map", None) or {}
+        delivery = item_map.get(name, {}).get("delivery", {})
+        if delivery.get("kind") != "rune_upgrade" or self._received_before(index, delivery["rune"]):
+            return False
+        catalog = self.deliveries.backend.catalog
+        copy = next((other for other, entry in item_map.items()
+                     if entry.get("delivery", {}).get("kind") == "regional_rune"
+                     and entry["delivery"].get("rune") == delivery["rune"]), None)
+        return (1 in getattr(catalog, "skip_sizes", lambda: [])() and copy is not None
+                and catalog.has_variant(copy, UPGRADED))
+
+    def _rune_variant(self, index: int, name: str, before: int) -> str:
+        """The first copy of a rune whose "+" came before it (_upgrade_waits):
+        the rune, then the "+" without its window."""
+        upgrades = self._rune_upgrades(name) if not before else []
+        has = getattr(self.deliveries.backend.catalog, "has_variant", None)
+        if not upgrades or has is None or not has(name, UPGRADED):
+            return ""
+        return UPGRADED if any(prior < index and self.ap.item_name(item) in upgrades
+                               for prior, item in self.ap.received_items.items()) else ""
+
+    def _skippable(self, index: int, before: int | None = None) -> bool:
+        """After our goal, an item of our own collect (or release) that is not
+        progression: not given (a thousand items or more, at two seconds each).
+        Nor one with nothing left to give: a regional rune after its first copy
+        (its region is read from the received items, by regional_runes and the
+        map's icons), each copy a full event of 3 s. `before`: the copies of its
+        kind received before it (_received_before)."""
+        if not self.state.get("goal_sent") or index not in self.state.get("bulk_own", ()):
+            return False
+        item = self.ap.received_items.get(index)
+        if item is None:
+            return False
+        if not item.flags & 1:
+            return True
+        name = self.ap.item_name(item)
+        return self._gives_nothing(name, self._received_before(index, name) if before is None else before)
+
+    def _gives_nothing(self, name: str, before: int) -> bool:
+        """Every step of `name`'s delivery, at that tier, has no effect in the game."""
+        try:
+            steps = self.deliveries.backend.catalog.steps(name, before)
+        except Exception:  # noqa: BLE001 - not in the catalogue: given as it comes
+            return False
+        return bool(steps) and all(
+            step.get("mutations") and all(m.get("kind") == "already_owned" for m in step["mutations"])
+            for step in steps)
+
+    def _skip_run(self, index: int, step: int) -> int:
+        """How many items, from `index`, one skip entry passes: the largest the
+        catalogue has among the skippable items in a row; 0 to give this one."""
+        sizes = getattr(self.deliveries.backend.catalog, "skip_sizes", lambda: [])()
+        if step or not sizes or not self.state.get("goal_sent"):
+            return 0
+        # As one item, none passed before its AP presentation is done (_apply_one_received_native).
+        presented = (set(self.state.get("presentation_completed", ()))
+                     if getattr(self, "native_presentations", False) else None)
+        item_map = getattr(getattr(self, "game", None), "item_map", None) or {}
+
+        def kind(at: int) -> str:
+            return delivery_key(item_map, self.ap.item_name(self.ap.received_items[at]))
+        # The copies received before each item, counted once (_received_before for each is long).
+        copies: Counter | None = None
+        count = 0
+        for expected, value in enumerate(self.state["apply_queue"], start=index):
+            if int(value) != expected or (presented is not None and expected not in presented):
+                break
+            item = self.ap.received_items.get(expected)
+            if item is not None and item.flags & 1 and copies is None:
+                copies = Counter(kind(at) for at in self.ap.received_items if at < expected)
+            if not self._skippable(expected, None if copies is None else copies[kind(expected)]):
+                break
+            if copies is not None:
+                copies[kind(expected)] += 1
+            count += 1
+        return max((size for size in sizes if size <= count), default=0)
+
+    async def _skip_items(self, index: int, name: str, run: int) -> None:
+        command = DeliveryCommand(self._session_identity[0], self._session_identity[2], index, name,
+                                  skip=run)
+        restored = index < int(self.state.get("delivered_high", 0))
+        upgrade = self._upgrade_waits(index, name)
+        result = await asyncio.to_thread(self.deliveries.deliver, command)
+        if result.status in (DeliveryStatus.APPLIED, DeliveryStatus.ALREADY_APPLIED):
+            if upgrade:
+                if not restored:
+                    self._journal_note(f"{{1}}{name}{{/}} comes with your first {name.rstrip('+')}")
+                self.log(f"native skip committed #{index}: {name} waits for its rune")
+            elif not restored:
+                # Counted by the release's summary (_flush_summaries); passed over again after a
+                # reload, they are not news. A copy with nothing left to give is named there.
+                items = [self.ap.received_items[at] for at in range(index, index + run)]
+                kept = [self.ap.item_name(item) for item in items if item.flags & 1]
+                self.state["skipped_count"] = int(self.state.get("skipped_count", 0)) + run - len(kept)
+                self.state.setdefault("bulk_batch", []).extend(kept)
+            if not upgrade:
+                self.log(f"native skip committed #{index}-#{index + run - 1}: {run} items of our "
+                         "collect after our goal, not given or with nothing left to give")
+            self.state_store.save()
+            self._native_delivery_retry_after = 0.0
+            self._discover_received()
+            return
+        if result.status is DeliveryStatus.DEFERRED:
+            self.game.delivery_block_reason = (
+                'delivery deferred; automatic retry'
+                + (f' ({result.detail})' if result.detail else ''))
+            self._native_delivery_retry_after = time.monotonic() + 0.5
+            return
+        raise FatalClientError(f"native skip #{index} (+{run}) blocked ({result.status.value}): "
+                               f"{result.detail}")
 
     async def _register_horse(self, mutation: dict, name: str, restored: bool) -> str | None:
         """A delivered horse (Epona, a Progressive Horse's) in the first free stable slot, under the
@@ -1624,6 +1759,7 @@ class BotwClientRuntime:
             await self.ap.send_goal()
             self.state["goal_sent"] = True
             self.state_store.save()
+            self._goal_sent_at = time.monotonic()
             self.log("Archipelago goal sent")
 
     def _known_checks(self) -> set[str]:
@@ -1933,6 +2069,11 @@ class BotwClientRuntime:
             except asyncio.QueueEmpty:
                 break
             text = queued_text(message.text)
+            if text and self._own_release_send(message):
+                # Our own release: hundreds of lines, said in one (_flush_release_sends).
+                self._release_sends = getattr(self, "_release_sends", 0) + 1
+                self._release_sends_at = time.monotonic()
+                continue
             if text:
                 self.state["message_queue"].append({
                     "text": text, "kind": literal_text(message.kind),
@@ -1944,6 +2085,25 @@ class BotwClientRuntime:
             changed = True
         if changed:
             self.state_store.save()
+        self._flush_release_sends()
+
+    def _own_release_send(self, message) -> bool:
+        """An item of our world sent to another player by our own release (or with it)."""
+        if (message.kind != "ItemSend" or getattr(message, "sender", None) != self.ap.slot
+                or getattr(message, "receiving", None) in (None, self.ap.slot)):
+            return False
+        now = time.monotonic()
+        return any(world == self.ap.slot and abs(now - at) <= BULK_WINDOW_SECONDS
+                   for at, world in getattr(self.ap, "bulk_notices", ()))
+
+    def _flush_release_sends(self):
+        """The items our own release sent to the other players, in one journal line once
+        they stopped coming."""
+        count = getattr(self, "_release_sends", 0)
+        if count and time.monotonic() - self._release_sends_at > RELEASE_SENDS_QUIET_SECONDS:
+            self._release_sends = 0
+            self._journal_note(f"{{1}}{count} items{{/}} of your world sent to the other players")
+            self.log(f"own release: {count} items sent to the other players, said in one line")
 
     async def _show_one_message(self):
         # The historical center channel has no owned lifecycle. Keep this guard
@@ -2836,16 +2996,21 @@ class BotwClientRuntime:
                 ("bulk_batch", "Items received", not any(self._bulk(int(i)) for i in queue),
                  "items received at once (release, collect)")):
             batch = self.state.get(batch_name) or []
-            if not batch or not done:
+            skipped = int(self.state.get("skipped_count", 0)) if batch_name == "bulk_batch" else 0
+            if not (batch or skipped) or not done:
                 continue
+            lines = replay_summary_lines(batch, lines=3 if skipped else 4) if batch else []
+            if skipped:
+                lines.append(f"{skipped} {'more ' if batch else ''}not given: goal reached")
             number = int(self.state.get("summary_count", 0)) + 1
             self.state["summary_count"] = number
             self.state.setdefault("summary_queue", []).append({
-                "key": f"summary/{number}", "title": title,
-                "lines": replay_summary_lines(batch)})
+                "key": f"summary/{number}", "title": title, "lines": lines})
             self.state[batch_name] = []
+            if skipped:
+                self.state["skipped_count"] = 0
             self.state_store.save()
-            self.log(f"{log}: {len(batch)}")
+            self.log(f"{log}: {len(batch)}" + (f", {skipped} not given after our goal" if skipped else ""))
             if batch_name == "bulk_batch":
                 self._bulk_told = False
 
@@ -2873,19 +3038,30 @@ class BotwClientRuntime:
         if not notices or not arrived or self.state is None:
             return
         bulk = set(self.state.get("bulk", []))
+        # Those of our own collect or release after our goal: not given unless progression (_skippable).
+        own_bulk = set(self.state.get("bulk_own", []))
         added = False
+        goal_at = getattr(self, "_goal_sent_at", None)
         for at, world in notices:
+            # Our own collect or release follows our goal: the item that reached it came before.
+            own = world is None or world == self.ap.slot
+            after_goal = own and bool(self.state.get("goal_sent"))
             for index, when in arrived.items():
                 item = self.ap.received_items.get(index)
-                if (index in bulk or item is None or abs(when - at) > BULK_WINDOW_SECONDS
-                        or (world is not None and item.player != world)):
+                if ((index in bulk and (index in own_bulk or not after_goal))
+                        or item is None or abs(when - at) > BULK_WINDOW_SECONDS
+                        or (world is not None and item.player != world)
+                        or (own and goal_at is not None and when <= goal_at)):
                     continue
                 bulk.add(index)
+                if after_goal:
+                    own_bulk.add(index)
                 added = True
         now = time.monotonic()
         notices[:] = [n for n in notices if now - n[0] <= 2 * BULK_WINDOW_SECONDS]
         if added:
             self.state["bulk"] = sorted(bulk)
+            self.state["bulk_own"] = sorted(own_bulk)
             self.state_store.save()
             self.log(f"items of a release or a collect, given quietly: {len(bulk)}")
 

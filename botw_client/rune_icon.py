@@ -21,6 +21,9 @@ from __future__ import annotations
 from .ui_panes import UiPanes
 
 SHORTCUT_PANE = "Pa_MainU_00"
+# The "+" flags: set by a "+"'s silent twin (a release, a reload, or the first copy of a
+# regional rune whose "+" came first), which has no rune_power_up screen.
+UPGRADE_FLAGS = ("IsGet_Obj_RemoteBombLv2", "IsGet_Obj_StopTimerLv2")
 SHOWN_RUNE = 0x1BD4
 INVALID = 0xFFFFFFFF
 

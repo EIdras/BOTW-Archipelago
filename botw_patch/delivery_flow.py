@@ -19,7 +19,7 @@ from evfl.event import ActionEvent, Event, SubFlowEvent, SwitchEvent
 from evfl.util import Index, make_rindex
 
 from botw_client.delivery_plan import (
-    COOK_SLOTS, POUCHES, DeliveryMutation, DeliveryStep, ItemDeliveryPlan, MutationKind,
+    COOK_SLOTS, POUCHES, UPGRADED, DeliveryMutation, DeliveryStep, ItemDeliveryPlan, MutationKind,
     compile_delivery_plan, droppable)
 from botw_client.items import POWER_UP_LINES, load_item_map, stage_count
 from .events import graph_snapshot, read_flow, write_flow
@@ -257,6 +257,18 @@ def host_of(entry: NativeDeliveryEntry) -> str:
     return QUIET_FLOW if entry.quiet or not shows_window(entry.plan) else FLOW_NAME
 
 
+# After the player's own goal, the items their collect sends that are not progression
+# are not given: one entry moves the cursor past 2^k of them at once (runtime._skip_run).
+SKIP_SIZES = tuple(1 << k for k in range(11))
+
+
+def skip_entries() -> list[NativeDeliveryEntry]:
+    return [NativeDeliveryEntry(
+        item_name="", entry_name=f"APD_SKIP_{size:04X}", step=0, step_count=1, cursor_delta=0x100 * size,
+        plan=DeliveryStep((DeliveryMutation(MutationKind.SKIPPED, "", size),)), quiet=True)
+        for size in SKIP_SIZES]
+
+
 def _entry_stem(item_name: str, progressive_tier: int | None) -> str:
     identity = item_name if progressive_tier is None else (
         f"{item_name}\0tier={progressive_tier}")
@@ -298,10 +310,19 @@ def compile_native_entries(mapping=None, *, regional_runes: bool = False
         tiers = range(len(mapping[item_name]["delivery"]["actors"])) \
             if kind == "progressive_actors" else range(2) if kind == "regional_rune" \
             else range(stages) if stages else (None,)
+        rune = mapping[item_name]["delivery"].get("rune")
+        if kind == "regional_rune" and any(
+                entry["delivery"] == {"kind": "rune_upgrade", "rune": rune} for entry in mapping.values()):
+            tiers = (*tiers, UPGRADED)
         for tier in tiers:
-            plan: ItemDeliveryPlan = compile_delivery_plan(
-                item_name, received_before=0 if tier is None else tier,
-                mapping=mapping)
+            if tier == UPGRADED:
+                plan = compile_delivery_plan(item_name, 0, mapping)
+                twin = quiet_step(compile_delivery_plan(rune, 1, mapping).steps[0])
+                plan = replace(plan, steps=plan.steps + (twin,))
+            else:
+                plan: ItemDeliveryPlan = compile_delivery_plan(
+                    item_name, received_before=0 if tier is None else tier,
+                    mapping=mapping)
             stem = _entry_stem(item_name, tier)
             for step, operation in enumerate(plan.steps):
                 entries.append(NativeDeliveryEntry(
@@ -360,6 +381,9 @@ def delivery_catalog(mapping=None, *, binding_token: int | None = None,
         "cursor": "(received_index << 8) | step",
         "reject_counter": REJECT_COUNTER,
         "items": items,
+        "skip": {str(entry.plan.mutations[0].value): {
+            "entry": entry.entry_name, "flow": QUIET_FLOW, "cursor_delta": entry.cursor_delta}
+            for entry in skip_entries()},
         "unsupported": unsupported,
     }
     if binding_token is not None:
@@ -561,7 +585,7 @@ def patch_delivery_flow(data: bytes, guard_donor: bytes, capacity_donor: bytes,
     (silent twins, steps without a window) to QUIET_FLOW (see host_of)."""
     specs, unsupported = compile_native_entries(mapping, regional_runes=regional_runes)
     host = QUIET_FLOW if quiet else FLOW_NAME
-    specs = [spec for spec in specs if host_of(spec) == host]
+    specs = [spec for spec in specs + skip_entries() if host_of(spec) == host]
     _require_donors(guard_donor, capacity_donor, full_donor, grant_donor,
                     special_donor)
     champions = any(m.kind is MutationKind.CHAMPION_ACTOR
@@ -811,8 +835,8 @@ def patch_delivery_flow(data: bytes, guard_donor: bytes, capacity_donor: bytes,
             elif mutation.kind in (MutationKind.TRAP, MutationKind.TRAP_SPENT,
                                    MutationKind.NATIVE_TRAP, MutationKind.DROPPED,
                                    MutationKind.SELECT_IF_NONE, MutationKind.REGISTER_HORSE,
-                                   MutationKind.ALREADY_OWNED):
-                # TRAP: after the guard (above); SPENT, ALREADY_OWNED: no effect; NATIVE_TRAP:
+                                   MutationKind.ALREADY_OWNED, MutationKind.SKIPPED):
+                # TRAP: after the guard (above); SPENT, ALREADY_OWNED, SKIPPED: no effect; NATIVE_TRAP:
                 # played by the client once it has seen the commit; DROPPED and
                 # REGISTER_HORSE: done by the client before the commit;
                 # SELECT_IF_NONE: asked by the client after the commit.

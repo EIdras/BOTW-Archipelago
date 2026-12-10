@@ -182,6 +182,20 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(host_of(owned[0]), QUIET_FLOW)     # no window, the entry only commits
         self.assertNotIn("Cryonis (Lake)", delivery_catalog()["items"])
 
+    def test_a_runes_first_copy_after_its_plus_gives_both(self):
+        from botw_patch.delivery_flow import QUIET_FLOW, delivery_catalog
+        catalog = delivery_catalog(regional_runes=True)["items"]
+        for copy, flag in (("Remote Bomb (Hebra)", "IsGet_Obj_RemoteBombLv2"), ("Stasis (Lake)", "IsGet_Obj_StopTimerLv2")):
+            rune, plus = catalog[copy]["variants"]["upgraded"]
+            # The rune as its first copy gives it, under entries of its own.
+            first = catalog[copy]["variants"]["0"][0]
+            self.assertNotEqual(rune["entry"], first["entry"])
+            self.assertEqual({**rune, "entry": "", "quiet_entry": ""},
+                             {**first, "entry": "", "quiet_entry": "", "step_count": 2, "cursor_delta": 1})
+            self.assertEqual((plus["flow"], plus["cursor_delta"], plus["mutations"][0]["target"]), (QUIET_FLOW, 255, flag))
+            self.assertEqual(plus["mutations"][0]["kind"], "set_bool")
+        self.assertNotIn("upgraded", catalog["Cryonis (Lake)"]["variants"])
+
     def test_the_copies_are_counted_by_rune_every_region_together(self):
         from types import SimpleNamespace
         from botw_client.items import delivery_key, load_item_map

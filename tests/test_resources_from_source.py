@@ -55,7 +55,7 @@ hashes = dict(manifest['files'])
 hashes['delivery_catalog.json'] = digest((a / 'delivery_catalog.json').read_bytes())
 # All 36 resources (7 message archives: Vilia's price; the sanctum's gate; the gifts of the Zora King, Kima, Cima and Laflat; Goron City's armor shop; Purah's upgrades and her camera) + the delivery catalog.
 assert len(manifest['files']) == 36
-assert digest(encode(hashes)) == 'ec7785702d44de17553131947fae7886e477bb59a8a5fc126dfe09784fa2d25d', 'new pin: ' + digest(encode(hashes))
+assert digest(encode(hashes)) == 'c6ef20a42d0799faa62efaa241077369e6f221a8ac175eff24587965ea4eb8e1', 'new pin: ' + digest(encode(hashes))
 assert manifest['gameplay_aids'] is False
 assert manifest['status'] == 'not_installable'
 (a / 'content/Pack/Bootup.pack').write_bytes(b'altered')

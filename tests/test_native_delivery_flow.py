@@ -5,7 +5,7 @@ import unittest
 import oead
 
 from botw_patch.delivery_flow import (
-    BIND_ENTRY, QUIET_EVENT_INFO, QUIET_FLOW, compile_native_entries, host_of, delivery_catalog,
+    BIND_ENTRY, QUIET_EVENT_INFO, QUIET_FLOW, compile_native_entries, host_of, delivery_catalog, skip_entries,
     patch_delivery_event_info, patch_delivery_flow, patch_session_binding,
     retarget_session_binding)
 from botw_patch.events import graph_snapshot, read_flow
@@ -100,6 +100,11 @@ class NativeDeliveryCompilationTests(unittest.TestCase):
         self.assertEqual(set(catalog["items"]["Progressive Climbing Gear"]
                              ["variants"]), {"0", "1", "2"})
 
+    def test_skip_entries_pass_powers_of_two_items_quietly(self):
+        skip = delivery_catalog()["skip"]
+        self.assertEqual(sorted(map(int, skip)), [1 << k for k in range(11)])
+        self.assertEqual(skip["16"], {"entry": "APD_SKIP_0010", "flow": QUIET_FLOW, "cursor_delta": 16 << 8})
+
     def test_binding_catalog_is_explicit_and_zero_only(self):
         catalog = delivery_catalog(binding_token=123456)
         self.assertEqual(catalog["binding"], {
@@ -170,6 +175,15 @@ class NativeDeliveryGraphTests(unittest.TestCase):
         self.assertEqual((events[mut + "_Clear"]["actor_action"], events[mut + "_Clear"]["params"]),
                          ("Demo_FlagOFF", {"FlagName": "IsDownloadDemo", "IsWaitFinish": True}))
 
+    def test_a_skip_entry_only_moves_the_cursor_under_its_guard(self):
+        events = graph_snapshot(read_flow(self.quiet))["events"]
+        stem = "APD_SKIP_0400"
+        self.assertEqual(events[stem + "_GuardON"]["nxt"], stem + "_Commit")
+        self.assertEqual(events[stem + "_Commit"]["params"],
+                         {"GameDataIntName": "APReceivedCursor", "Value": 1024 << 8, "IsWaitFinish": True})
+        self.assertEqual(events[stem + "_Commit"]["nxt"], stem + "_GuardOFF")
+        self.assertNotIn(stem + "_GuardON", graph_snapshot(read_flow(self.patched))["events"])
+
     def test_a_maps_twin_sets_its_flag_only(self):
         twin = next(s for s in self.specs if s.item_name == "Hebra Map" and s.quiet)
         self.assertEqual(host_of(twin), QUIET_FLOW)
@@ -200,8 +214,8 @@ class NativeDeliveryGraphTests(unittest.TestCase):
         added = [name for name, _ in quiet["entry_points"][len(vanilla["entry_points"]):]]
         self.assertEqual(quiet["entry_points"][:len(vanilla["entry_points"])],
                          vanilla["entry_points"])
-        self.assertEqual(set(added), twins | {trap.entry for trap in TRAPS
-                                              if trap.host == QUIET_FLOW})
+        self.assertEqual(set(added), twins | {trap.entry for trap in TRAPS if trap.host == QUIET_FLOW}
+                         | {entry.entry_name for entry in skip_entries()})
         self.assertFalse(twins & {name for name, _ in demo["entry_points"]})
         for name, node in vanilla["events"].items():
             self.assertEqual(quiet["events"][name], node)

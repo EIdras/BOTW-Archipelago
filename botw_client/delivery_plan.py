@@ -57,6 +57,9 @@ class MutationKind(str, Enum):
     # regional_runes: a rune received again for another region, which the game
     # has already (the client's mask lets it work there): the entry only commits.
     ALREADY_OWNED = "already_owned"
+    # After the player's own goal, the items of their collect that are not
+    # progression: never given, the entry moves the cursor past several at once.
+    SKIPPED = "skipped"
     # A bundle of arrows by the game's get window with IsInvalidOpenPouch on,
     # as Riju gives her bomb arrows (Electric_Relic): off, the window says
     # "0 arrows" and gives none (measured). Its silent twin: INCREASE_PORCH.
@@ -90,6 +93,12 @@ class MutationKind(str, Enum):
     INCREMENT = "increment"
     AT_LEAST = "at_least"
     MANUAL = "manual"
+
+
+# regional_runes: the catalogue's variant of a rune's first regional copy when its "+"
+# came before it (passed over then, runtime._upgrade_waits): the rune, then the "+"'s
+# silent twin (its Lv2 flag).
+UPGRADED = "upgraded"
 
 
 @dataclass(frozen=True)

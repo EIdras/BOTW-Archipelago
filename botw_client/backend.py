@@ -32,10 +32,16 @@ class DeliveryCommand:
     # The pouch was full and the client dropped the item at Link's feet: the
     # step's drop entry, which only commits (botw_client/item_drop.py).
     drop: bool = False
+    # After the player's own goal: this item and the next ones, `skip` in all,
+    # not given; the catalogue's skip entry moves the cursor past them.
+    skip: int = 0
+    # The catalogue's named variant of the item, instead of the one received_before picks.
+    variant: str = ""
 
     def __post_init__(self):
         if (self.index < 0 or self.received_before < 0
-                or not 0 <= self.step < self.step_count <= 0x100):
+                or not 0 <= self.step < self.step_count <= 0x100
+                or self.skip < 0 or (self.skip and (self.step, self.step_count) != (0, 1))):
             raise ValueError(
                 f"invalid delivery position: {self.index}/{self.step}/"
                 f"{self.step_count}")
@@ -46,6 +52,8 @@ class DeliveryCommand:
 
     @property
     def next_cursor(self) -> int:
+        if self.skip:
+            return (self.index + self.skip) << 8
         if self.step + 1 < self.step_count:
             return (self.index << 8) | (self.step + 1)
         return (self.index + 1) << 8
