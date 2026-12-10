@@ -333,7 +333,8 @@ received, whether or not it borders a region in the logic (its tower still needs
 
 With `regional_runes`, Magnesis, Remote Bomb, Stasis and Cryonis each become 15 items, one per region: "Magnesis
 (Hebra)", "Cryonis (Lake)"... A rune works only in the regions it was received for; elsewhere the game refuses it, as
-while Link swims, and pressing L with Magnesis, Stasis or Cryonis shows "You can't use that here". The regions are
+while Link swims, and pressing L with it in hand shows "You can't use that here" (a bomb already out does not
+detonate). The regions are
 those of the 14 tower maps and the Great Plateau. Hyrule Castle counts as Central, and in a shrine or a Divine Beast
 the region Link last walked in outside counts. The client's journal names the runes that work as Link enters a
 region. The map shows each region's four runes under its tower, dark until the region's copy is received, green

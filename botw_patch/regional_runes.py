@@ -13,13 +13,19 @@
 * A second hook, where L raises the slate for Magnesis, Stasis or Cryonis: when the gate
   said no and the mask refuses the rune in hand, the game shows "You can't use that here"
   as it does for the motorcycle. The game's own refusal of a rune the mask allows stays
-  silent. Bombs ask the gate from the player's state, not here.
+  silent.
+* A third hook for the bombs, which L takes out from the player's state (0x02d9984c), not
+  from the slate: it asks "round bomb in hand and usable?", then the cube, and leaves when
+  both say no. There, a bomb in hand that the mask refuses shows the same message, once per
+  press, also when a bomb of the type is already out (L then cannot detonate it).
 * The client writes the mask (tools/cemu/mailbox.py, rune_mask) from the runes received
   for Link's region. The fields follow apCenterClosed, at fixed offsets of the cave.
 
 Tested in the lab with the same hook (lab/tools/build_rune_deny.py, 30/11): no crash; a
 refusal closes Magnesis' aim, Stasis' and Cryonis' modes (frozen objects and pillars
-stay), and a placed bomb no longer detonates while its type is refused.
+stay), and a placed bomb no longer detonates while its type is refused. The bombs' hook
+was measured in the lab first (lab/tools/build_bomb_deny.py, 10/12): one pass per press of
+L, the other runes pass there too and stay silent, no crash.
 """
 from __future__ import annotations
 
@@ -35,6 +41,12 @@ LIFT_REFUSED = 0x02D13598       # the epilogue, r3 kept
 SELECTED = 0x02A2D71C           # (manager) -> the rune in hand, the N the gate was given
 SHOW_MESSAGE = 0x030731EC
 CANNOT_USE_HERE = 45            # MainScreen_00 0064
+# L with a bomb (0x02d9984c, the player's state): 0x02d33b3c / 0x02d33b54 answer "round / cube bomb in
+# hand and usable?" (the gate); when both say no, BOMB_NONE's `beq` leaves silently, r3 = 0.
+BOMB_NONE = 0x02D998DC
+BEQ_BOMB_QUIET = 0x418204DC     # beq 0x02d99db8
+BOMB_QUIET = 0x02D99DB8         # the epilogue
+MANAGER = 0x10463798            # *MANAGER = the rune manager, as 0x02d33b3c reads it
 # The data block's end, after the held center message's fields (tools/build_center_hold_native.py).
 ANCHOR = "apCenterClosed:\n.int 0\n"
 SOURCE_FILES = ("botw_patch/regional_runes.py",)
@@ -90,8 +102,30 @@ apRuneLiftQuiet:
 apRuneLiftUsable:
     b     0x{LIFT + 4:08x}
 
+apRuneBomb:                      ; 0x{BOMB_NONE:08x}, L and no bomb in hand usable: r3 = the cube's answer
+    cmpwi r3, 0
+    bne   apRuneBombUsable
+    lis   r3, 0x{MANAGER >> 16:04X}
+    lwz   r3, 0x{MANAGER & 0xFFFF:04X}(r3)
+    bl    0x{SELECTED:08x}             ; the rune in hand
+    cmplwi r3, 1
+    bgt   apRuneBombQuiet        ; not a bomb: the slate's hook speaks for the others
+    lis   r12, apRuneMask@ha
+    lwz   r12, apRuneMask@l(r12)
+    .int 0x7D8C1C30              ; srw r12, r12, r3
+    .int 0x718C0001              ; andi. r12, r12, 1
+    beq   apRuneBombQuiet
+    li    r3, {CANNOT_USE_HERE}                 ; "You can't use that here", as at the slate
+    bl    0x{SHOW_MESSAGE:08x}
+apRuneBombQuiet:
+    li    r3, 0                  ; as before: no bomb usable
+    b     0x{BOMB_QUIET:08x}
+apRuneBombUsable:
+    b     0x{BOMB_NONE + 4:08x}
+
 0x{GATE:08x} = b apRuneGate
 0x{LIFT:08x} = b apRuneLift
+0x{BOMB_NONE:08x} = b apRuneBomb
 
 """
 
