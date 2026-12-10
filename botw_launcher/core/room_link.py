@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import time
 from typing import Callable
 import urllib.parse
 import urllib.request
@@ -23,6 +24,7 @@ from . import updates
 
 PAGE_LIMIT = 4 << 20        # bytes: a room's page is far smaller
 FILE_LIMIT = 64 << 20       # a slot file holds a manifest, a few hundred kB
+ADDRESS_TRIES, ADDRESS_WAIT = 3, 3.0     # a room waking up: its page read again, seconds apart
 TIMEOUT = 30
 _ROOM_PATH = re.compile(r"^/room/([A-Za-z0-9_-]{8,40})/?$")
 _ADDRESS = re.compile(r"^archipelago://[^@]*@([^/?#]+)")
@@ -128,6 +130,25 @@ def room_slots(link: str, fetch: Fetch = fetch) -> list[Slot]:
     if not botw:
         raise ValueError(f"No {GAME} player in this room.")
     return botw
+
+
+def download_with_address(slot: Slot, folder: Path, link: str, fetch: Fetch = fetch,
+                          wait: Callable[[float], None] = time.sleep) -> tuple[Path, str]:
+    """The slot file of `slot`, and the room's address for the player to join: the page's.
+    A room asleep has none yet ("...:None"): its page, opened, wakes it, and names its port a
+    few seconds later (the slot file, served meanwhile, has no address either)."""
+    path = download(slot, folder, fetch)
+    address = slot.address
+    for _ in range(ADDRESS_TRIES):
+        if address:
+            break
+        wait(ADDRESS_WAIT)
+        try:
+            again = [found for found in room_slots(link, fetch) if found.number == slot.number]
+        except ValueError:
+            break
+        address = again[0].address if again else ""
+    return path, address
 
 
 def download(slot: Slot, folder: Path, fetch: Fetch = fetch) -> Path:

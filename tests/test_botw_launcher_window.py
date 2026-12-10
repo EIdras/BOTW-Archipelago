@@ -412,14 +412,20 @@ class RoomAndHintsTests(Window):
         self.patch(dialogs, "choose", lambda _parent, _title, _text, choices, **_k: choices[1])
         self.patch(room_link, "room_slots", lambda link: found)
         asked = []
-        self.patch(room_link, "download", lambda slot, folder: asked.append(slot) or downloaded)
+        self.patch(room_link, "download_with_address",
+                   lambda slot, folder, link: (asked.append((slot, link)) or downloaded, "archipelago.gg:1"))
         added = []
         self.patch(view, "add_file", added.append)
         view.add_from_room()
         self.assertFalse(view.link_button.enabled)      # while the room's page opens
         self.assertTrue(self.wait_until(lambda: added, 10))
-        self.assertEqual((asked, added), ([found[1]], [downloaded]))
+        self.assertEqual((asked, added), ([(found[1], "https://archipelago.gg/room/RRRRRRRRRR")], [downloaded]))
         self.assertTrue(view.link_button.enabled)
+        # The room's address, for the seed once prepared (_prepared).
+        self.assertEqual(view._room_address, (str(downloaded), "archipelago.gg:1"))
+        view._prepared(True, {"seed": "111"})
+        self.assertEqual(json.loads((self.seeds / "111" / rooms.FILE).read_text())["room"], "archipelago.gg:1")
+        self.assertIsNone(view._room_address)
 
     def test_a_room_that_fails_says_why_and_adds_nothing(self):
         self.seed("111")

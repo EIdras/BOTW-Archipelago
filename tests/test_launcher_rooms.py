@@ -88,6 +88,23 @@ class RoomLinkTests(unittest.TestCase):
             odd = room_link.Slot(2, "../a:b*?", room_link.GAME, "", "https://h/dl_patch/R00m/7")
             self.assertEqual(room_link.download(odd, Path(folder), fetch).name, "P2_.._a_b___R00m.apbotw")
 
+    def test_the_room_address_comes_from_the_page_once_the_room_is_awake(self):
+        asleep = PAGE.replace("archipelago.gg:38281", "archipelago.gg:None")
+        slot = room_link.room_slots(URL, lambda _url, _limit: asleep.encode())[0]
+        self.assertEqual(slot.address, "")
+        pages, waits = [asleep, PAGE], []
+
+        def fetch(url, _limit):
+            return b"slot file" if "/dl_patch/" in url else pages.pop(0).encode()
+        with tempfile.TemporaryDirectory() as folder:
+            path, address = room_link.download_with_address(slot, Path(folder), URL, fetch, waits.append)
+            self.assertEqual((path.read_bytes(), address), (b"slot file", "archipelago.gg:38281"))
+            self.assertEqual(waits, [room_link.ADDRESS_WAIT] * 2)
+            awake = room_link.room_slots(URL, lambda _url, _limit: PAGE.encode())[0]
+            self.assertEqual(room_link.download_with_address(awake, Path(folder), URL, fetch, waits.append)[1],
+                             "archipelago.gg:38281")
+            self.assertEqual(len(waits), 2)          # the page's address at once: no wait
+
     def test_a_fetch_bigger_than_its_limit_is_refused(self):
         response = mock.MagicMock()
         response.__enter__.return_value.read.side_effect = lambda size: b"x" * size

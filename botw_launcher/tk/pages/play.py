@@ -490,9 +490,10 @@ class SeedsView(Page):
                                 "browser shows it: https://archipelago.gg/room/...", yes="Add")
         if link:
             self._fetching(True)
-            events.background(lambda: room_link.room_slots(link), self._room_found, self._room_failed)
+            events.background(lambda: room_link.room_slots(link),
+                              lambda found: self._room_found(link, found), self._room_failed)
 
-    def _room_found(self, found: list[room_link.Slot]) -> None:
+    def _room_found(self, link: str, found: list[room_link.Slot]) -> None:
         slot = found[0]
         if len(found) > 1:
             names = [entry.player for entry in found]
@@ -502,11 +503,14 @@ class SeedsView(Page):
                 self._fetching(False)
                 return
             slot = found[names.index(chosen)]
-        events.background(lambda: room_link.download(slot, updates.DOWNLOADS), self._room_downloaded,
-                          self._room_failed)
+        events.background(lambda: room_link.download_with_address(slot, updates.DOWNLOADS, link),
+                          self._room_downloaded, self._room_failed)
 
-    def _room_downloaded(self, path: Path) -> None:
+    def _room_downloaded(self, result: tuple[Path, str]) -> None:
+        path, address = result
         self._fetching(False)
+        # The room to join, once the seed is prepared (_prepared): the page's address.
+        self._room_address = (str(path), address) if address else None
         self.add_file(path)
 
     def _room_failed(self, error: Exception) -> None:
@@ -521,6 +525,8 @@ class SeedsView(Page):
         if self.context.jobs.busy:
             self.context.notice.emit("Wait for the current task to end, then add the seed.", [])
             return
+        if getattr(self, "_room_address", None) and self._room_address[0] != str(path):
+            self._room_address = None       # another file than the room's
         try:
             file = seeds.inspect(path)
         except ValueError as exc:
@@ -546,6 +552,11 @@ class SeedsView(Page):
                                 f"Preparing {slot}'s seed (about a minute)", self._prepared)
 
     def _prepared(self, succeeded: bool, payload) -> None:
+        added, self._room_address = getattr(self, "_room_address", None), None
+        if succeeded and added is not None:
+            seed = next((seed for seed in seeds.prepared() if seed.name == payload.get("seed")), None)
+            if seed is not None and not (seed.folder / rooms.FILE).exists():
+                rooms.remember(seed, rooms.Room(address=added[1]))
         if succeeded:
             self.refresh(select=payload.get("seed", ""))
         else:
