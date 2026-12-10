@@ -50,6 +50,7 @@ from tools.map_regions import area_regions, map_towers  # noqa: E402
 
 OUTPUT = ROOT / "botw_world/data/quests.json"
 LOCATIONS = ROOT / "botw_world/data/locations.json"
+POSITIONS = ROOT / "data/location_positions.json"          # the shrines' [x, z]
 QUESTS = "Quest/QuestProduct.sbquestpack"
 QUEST_TEXTS = "QuestMsg/"
 KINDS = {"Mini": "Side", "Sub": "Shrine"}
@@ -209,8 +210,10 @@ def placements(game, actors: set[str]) -> dict[str, list[tuple[float, float, flo
     A quest is marked where it is given. Its Adventure Log place is a settlement (a LocationMarker: its
     quests share the mark) or only an area's name, which the map may put far from the quest (Hylia
     River's, 1.1 km from the lady who gives Watch Out for the Flowers): such a quest is marked at its
-    giver (QuestProduct's Orderer), the placement nearest that name, or at the name when the giver is no
-    actor of the map (the shrines' voice, a text board)."""
+    giver (QuestProduct's Orderer), or at the name when the giver is no actor of the map (the shrines'
+    voice, a text board). A giver placed more than once: a shrine quest's placement nearest its shrine
+    (Pokki thirsty by hers, not back in town; the log in the ruined house by Suma Sahma), a side quest's
+    nearest that name."""
     found: dict[str, list] = {}
     for unit in UNITS:
         for part in ("Static", "Dynamic"):
@@ -259,6 +262,7 @@ def rows(game) -> list[dict]:
     places, names = texts(game)
     where, settled = marks(game, bootup)
     givers = placements(game, {orderer(quest) for quest in quests})
+    shrine_at = json.loads(POSITIONS.read_text(encoding="utf-8"))
     regions = shrine_regions()
     out, dependencies = [], {}
     for quest in quests:
@@ -268,11 +272,12 @@ def rows(game) -> list[dict]:
         flag, place = finish_flag(quest), str(quest["Location"])
         if flag not in numbers:
             raise ValueError(f"{quest_id}: its finish flag {flag} is not saved")
+        shrine = SHRINES.get(quest_id)
         named_at = where[place]
+        near = (shrine_at[shrine][0], 0.0, shrine_at[shrine][1]) if shrine else named_at
         x, y, z = named_at if place in settled else min(
             givers.get(orderer(quest), ()), default=named_at,
-            key=lambda at: math.hypot(at[0] - named_at[0], at[2] - named_at[2]))
-        shrine = SHRINES.get(quest_id)
+            key=lambda at: math.hypot(at[0] - near[0], at[2] - near[2]))
         if kind == "Side" and "QuestDependencyFlag" in quest:
             dependencies[quest_id] = str(quest["QuestDependencyFlag"])
         out.append({"number": numbers[flag], "flag": flag, "quest": quest_id, "kind": kind,
